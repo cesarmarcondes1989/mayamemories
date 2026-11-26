@@ -62,6 +62,7 @@ export async function GET() {
           "015_demo_vault": await probe("vaults", "is_demo"),
           "016_story_texts": await probe("story_selections", "kind"),
           "017_story_films": await probe("story_films", "source"),
+          "020_platform_customers": await probe("accounts", "plan_status"),
           "019_event_customization": await probe("vault_events", "frame_style"),
           "018_security_hardening": !(await admin.rpc("rate_limit_hit", { p_key: "health", p_window_seconds: 1, p_max: 1000 })).error,
         };

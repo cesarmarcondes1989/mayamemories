@@ -7,13 +7,14 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Plataforma" };
 
-// Painel do dono da plataforma: vitrine, planos e interessados.
+// Painel do dono da plataforma: clientes, vitrine, planos e interessados.
 // Não dá acesso ao conteúdo de nenhuma família.
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
   await requirePlatformAdmin();
   const supabase = await createClient();
   const { count } = await supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new");
   const links = [
+    { href: "/plataforma/clientes", label: "Clientes" },
     { href: "/plataforma/analytics", label: "Analytics" },
     { href: "/plataforma/interessados", label: "Interessados", badge: count ?? 0 },
     { href: "/plataforma/planos", label: "Planos e preços" },
