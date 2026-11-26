@@ -17,6 +17,7 @@ export const vaultSchema = z
     expectedBirthDate: isoDate.optional().or(z.literal("")),
     eventDate: isoDate.optional().or(z.literal("")),
     theme: z.enum(["rosa", "azul", "salvia", "marronzinho", "lavanda", "vermelho", "amarelo", "noite"]).default("rosa"),
+    eventKind: z.enum(["party", "birthday", "wedding", "trip", "other"]).default("party"),
   })
   .refine((d) => (d.kind === "event" ? Boolean(d.eventDate) : Boolean(d.birthDate || d.expectedBirthDate)), {
     message: "Informe a data (nascimento, data prevista ou data do evento).",

@@ -8,6 +8,7 @@ import { publicEnv } from "@/lib/env";
 import { emailSchema } from "@/lib/validation/schemas";
 import { CURRENT_VAULT_COOKIE } from "@/lib/permissions/vault-cookie";
 import { createVaultAsUser, vaultSchema } from "@/features/vaults/create";
+import { createFirstEvent } from "@/features/events/first";
 import { parseUserAgent } from "@/lib/analytics/ua";
 import { TOO_MANY, allow, clientIp } from "@/lib/rate-limit";
 
@@ -103,6 +104,11 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
     path: "/",
     maxAge: 60 * 60 * 24 * 365,
   });
+  // Festa/viagem: o evento e o QR já ficam prontos; abre direto na personalização
+  if (vault.data.kind === "event") {
+    const eventId = await createFirstEvent(supabase, created.id, { name: vault.data.subjectName, date: vault.data.eventDate || null, kind: vault.data.eventKind });
+    if (eventId) redirect(`/admin/eventos/${eventId}?novo=1`);
+  }
   redirect("/admin?novo=1");
 }
 

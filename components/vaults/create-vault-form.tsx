@@ -5,6 +5,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert } from "@/components/ui/misc";
 import { cn } from "@/components/ui/cn";
+import { EVENT_KINDS } from "@/lib/event-theme";
 
 const THEMES = [
   ["rosa", "Rosa"], ["azul", "Azul"], ["salvia", "Sálvia"], ["marronzinho", "Marronzinho"],
@@ -19,7 +20,7 @@ export function CreateVaultForm({ relationshipTypes }: { relationshipTypes: Arra
       <fieldset>
         <legend className="mb-2 text-sm font-medium">Para quem é o baú?</legend>
         <div className="grid grid-cols-2 gap-2">
-          {([["child", "🧸", "Uma criança"], ["event", "💍", "Um evento"]] as const).map(([k, icon, label]) => (
+          {([["child", "🧸", "Uma criança"], ["event", "🎉", "Uma festa ou viagem"]] as const).map(([k, icon, label]) => (
             <label key={k} className={cn("flex cursor-pointer items-center gap-3 rounded-2xl border bg-paper p-4", kind === k ? "border-rose-deep ring-2 ring-rose/50" : "border-line")}>
               <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
               <span aria-hidden="true" className="text-2xl">{icon}</span>
@@ -49,9 +50,18 @@ export function CreateVaultForm({ relationshipTypes }: { relationshipTypes: Arra
             </Field>
           </>
         ) : (
-          <Field label="Data do evento" htmlFor="eventDate">
-            <Input id="eventDate" name="eventDate" type="date" required />
-          </Field>
+          <>
+            <Field label="Que momento?" htmlFor="eventKind">
+              <Select id="eventKind" name="eventKind" defaultValue="party">
+                {(Object.keys(EVENT_KINDS) as Array<keyof typeof EVENT_KINDS>).map((k) => (
+                  <option key={k} value={k}>{EVENT_KINDS[k].emoji} {EVENT_KINDS[k].label}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Data" htmlFor="eventDate">
+              <Input id="eventDate" name="eventDate" type="date" required />
+            </Field>
+          </>
         )}
         <Field label="Seu nome" htmlFor="myName">
           <Input id="myName" name="myName" required maxLength={120} />

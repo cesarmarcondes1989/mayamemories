@@ -17,6 +17,41 @@ import { GuestJoinForm } from "@/components/events/guest-join-form";
 import { EmailOptIn } from "@/components/account/email-opt-in";
 import { shouldPromptEmail } from "@/features/account/email-prompt";
 import { HeartDoodle } from "@/components/ui/doodles";
+import { EventShell } from "@/components/events/event-landing";
+import { KIND_WORDS, coverUrl, toLook, type EventPage } from "@/features/events/look";
+
+type PublicEvent = Pick<EventPage, "name" | "event_date" | "kind" | "subtitle" | "palette" | "motif" | "frame_style" | "frame_text" | "cover_memory_id"
+  | "allow_photo" | "allow_video" | "allow_audio" | "allow_letter" | "status" | "vault_id"> & { event_id: string; welcome: string | null };
+
+/** Perfil público da festa (migração 019). Sem ela, a página volta ao visual padrão. */
+async function publicEvent(token: string): Promise<PublicEvent | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("event_public_profile", { p_public_id: token });
+  if (error) return null;
+  return ((Array.isArray(data) ? data[0] : null) as PublicEvent | null) ?? null;
+}
+
+function ThemedEventActions({ ev }: { ev: PublicEvent }) {
+  const q = `?evento=${ev.event_id}`;
+  const words = KIND_WORDS[toLook(ev).kind];
+  const buttons = [
+    ev.allow_photo || ev.allow_video ? { href: `/enviar/foto${q}`, label: ev.allow_photo && ev.allow_video ? "📸 Foto ou vídeo" : ev.allow_photo ? "📸 Foto" : "🎥 Vídeo" } : null,
+    ev.allow_audio ? { href: `/enviar/audio${q}`, label: "🎙️ Áudio" } : null,
+    ev.allow_letter ? { href: `/enviar/mensagem${q}`, label: "💌 Carta ou recado" } : null,
+  ].filter(Boolean) as Array<{ href: string; label: string }>;
+  return (
+    <div className="space-y-3">
+      {buttons.map((b, i) => (
+        <ButtonLink key={b.href} href={b.href} size="lg" variant={i === 0 ? "primary" : "secondary"} className="w-full text-lg">
+          {b.label}
+        </ButtonLink>
+      ))}
+      <ButtonLink href={`/festa/${ev.event_id}`} variant="ghost" className="w-full">
+        Ver o {words.album.toLowerCase()} →
+      </ButtonLink>
+    </div>
+  );
+}
 
 type Resolved = {
   state: "active" | "closed" | "unavailable";
@@ -84,6 +119,21 @@ export default async function NfcEntryPage({
           : `/m/${encodeURIComponent(token)}/entrar`,
       );
     }
+    const ev = isGuestToken ? await publicEvent(token) : null;
+    if (ev) {
+      const look = toLook(ev);
+      await supabase.rpc("touch_last_seen");
+      return (
+        <EventShell
+          look={look}
+          cover={await coverUrl(ev.vault_id, ev.cover_memory_id)}
+          subtitle={ev.subtitle}
+          eyebrow={resolved.greeting_name ? `Oi, ${resolved.greeting_name}!` : null}
+        >
+          <ThemedEventActions ev={ev} />
+        </EventShell>
+      );
+    }
     const [, stats, promptEmail] = await Promise.all([
       supabase.rpc("touch_last_seen"),
       getMyStats(resolved.vault_id),
@@ -111,6 +161,17 @@ export default async function NfcEntryPage({
   // Mesa do evento: quem chega diz o nome e entra como convidado.
   if (isGuestToken) {
     const viewer = await getViewer();
+    const ev = await publicEvent(token);
+    if (ev) {
+      const look = toLook(ev);
+      return (
+        <EventShell look={look} cover={await coverUrl(ev.vault_id, ev.cover_memory_id)} subtitle={ev.subtitle} welcome={ev.welcome}>
+          <div className="rounded-3xl bg-paper/90 p-6 shadow-[var(--shadow-soft)]">
+            <GuestJoinForm token={token} defaultName={viewer?.displayName || undefined} submitLabel={KIND_WORDS[look.kind].enter} />
+          </div>
+        </EventShell>
+      );
+    }
     return (
       <div className="mx-auto max-w-md pt-4 text-center">
         <HeartDoodle className="mx-auto size-14 text-rose-deep" />

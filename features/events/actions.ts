@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/permissions/viewer";
 import { friendlyError } from "@/lib/errors";
+import { EVENT_KINDS, FRAMES, MOTIFS, PALETTES, isKey } from "@/lib/event-theme";
 
 // Eventos do baú ("1 ano", "Chá bar"…). O banco confere o admin de novo.
 
@@ -40,6 +41,13 @@ export async function createEvent(formData: FormData) {
     p_description: f.description,
   });
   if (error) fail(error);
+  const created = (data as { id: string }).id;
+  // Tipo do evento (festa, aniversário, viagem…) já com as cores, tema e moldura sugeridos
+  const kind = isKey(EVENT_KINDS, formData.get("kind")) ? (formData.get("kind") as keyof typeof EVENT_KINDS) : null;
+  if (kind) {
+    const d = EVENT_KINDS[kind];
+    await supabase.from("vault_events").update({ kind, palette: d.palette, motif: d.motif, frame_style: d.frame }).eq("id", created);
+  }
   // Já nasce com um token de mesa, pronto para gravar no NFC ou virar QR
   if (formData.get("tableToken") === "on") {
     await supabase.rpc("admin_create_nfc_token", {
@@ -48,11 +56,11 @@ export async function createEvent(formData: FormData) {
       p_label: "Mesa",
       p_invitation_id: null,
       p_activate: true,
-      p_event_id: (data as { id: string }).id,
+      p_event_id: created,
     });
   }
   revalidatePath("/admin/eventos");
-  redirect("/admin/eventos?criado=1");
+  redirect(kind ? `/admin/eventos/${created}?novo=1` : "/admin/eventos?criado=1");
 }
 
 export async function updateEvent(formData: FormData) {
@@ -95,4 +103,42 @@ export async function createTableToken(formData: FormData) {
   revalidatePath("/admin/eventos");
   revalidatePath("/admin/tokens");
   redirect("/admin/eventos?token=1");
+}
+
+/** Personalização da festa/viagem (cores, tema, moldura, textos, capa, o que aceitar). */
+export async function updateEventLook(formData: FormData) {
+  const viewer = await requireAdmin();
+  const id = eventId(formData);
+  const back = (q: string) => redirect(`/admin/eventos/${id}?${q}`);
+  const pick = <T extends object>(obj: T, k: string, fallback: keyof T) => (isKey(obj, formData.get(k)) ? (formData.get(k) as keyof T) : fallback);
+  const text = (k: string, max: number) => String(formData.get(k) ?? "").trim().slice(0, max) || null;
+  const f = fields(formData);
+  if (!f.name) back(`erro=${encodeURIComponent("Dê um nome ao evento.")}`);
+  const cover = String(formData.get("cover") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("vault_events")
+    .update({
+      name: f.name,
+      event_date: f.date,
+      description: f.description,
+      kind: pick(EVENT_KINDS, "kind", "party"),
+      subtitle: text("subtitle", 140),
+      palette: pick(PALETTES, "palette", "rosa"),
+      motif: pick(MOTIFS, "motif", "confete"),
+      frame_style: pick(FRAMES, "frame", "polaroid"),
+      frame_text: text("frameText", 60),
+      cover_memory_id: UUID.test(cover) ? cover : null,
+      allow_photo: formData.get("allowPhoto") === "on",
+      allow_video: formData.get("allowVideo") === "on",
+      allow_audio: formData.get("allowAudio") === "on",
+      allow_letter: formData.get("allowLetter") === "on",
+      auto_approve: formData.get("autoApprove") === "on",
+    })
+    .eq("id", id)
+    .eq("vault_id", viewer.vault.id);
+  if (error) back(`erro=${encodeURIComponent(friendlyError(error))}`);
+  revalidatePath("/admin/eventos");
+  revalidatePath(`/festa/${id}`);
+  back("salvo=1");
 }

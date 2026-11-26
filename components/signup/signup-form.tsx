@@ -5,6 +5,7 @@ import { signUp, type SignupState } from "@/features/signup/actions";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert } from "@/components/ui/misc";
+import { EVENT_KINDS } from "@/lib/event-theme";
 import { cn } from "@/components/ui/cn";
 import { track } from "@/components/analytics/client";
 
@@ -61,7 +62,7 @@ export function SignupForm({
       <fieldset>
         <legend className="mb-2 text-sm font-medium">O baú é para…</legend>
         <div className="grid grid-cols-2 gap-2">
-          {([["child", "🧸", "Uma criança"], ["event", "💍", "Um evento"]] as const).map(([k, icon, label]) => (
+          {([["child", "🧸", "Uma criança"], ["event", "🎉", "Uma festa ou viagem"]] as const).map(([k, icon, label]) => (
             <label key={k} className={cn("flex cursor-pointer items-center gap-3 rounded-2xl border bg-paper p-4", kind === k ? "border-rose-deep ring-2 ring-rose/50" : "border-line")}>
               <input type="radio" name="kind" value={k} checked={kind === k} onChange={() => setKind(k)} className="sr-only" />
               <span aria-hidden="true" className="text-2xl">{icon}</span>
@@ -73,7 +74,7 @@ export function SignupForm({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label={kind === "child" ? "Nome da criança" : "Nome do evento"} htmlFor="subjectName" className={kind === "event" ? "sm:col-span-2" : undefined}>
-          <Input id="subjectName" name="subjectName" required maxLength={80} placeholder={kind === "child" ? "Alice" : "Casamento Ana & Leo"} defaultValue={f.subjectName} />
+          <Input id="subjectName" name="subjectName" required maxLength={80} placeholder={kind === "child" ? "Alice" : "80 anos da Vó Lúcia"} defaultValue={f.subjectName} />
         </Field>
         {kind === "child" ? (
           <>
@@ -107,9 +108,25 @@ export function SignupForm({
             </Field>
           </>
         ) : (
-          <Field label="Data do evento" htmlFor="eventDate" className="sm:col-span-2">
-            <Input id="eventDate" name="eventDate" type="date" required defaultValue={f.eventDate} />
-          </Field>
+          <>
+            <fieldset className="sm:col-span-2">
+              <legend className="mb-1.5 text-sm font-medium">Que momento?</legend>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(EVENT_KINDS) as Array<keyof typeof EVENT_KINDS>).map((k) => (
+                  <label key={k} className="cursor-pointer">
+                    <input type="radio" name="eventKind" value={k} defaultChecked={(f.eventKind ?? "party") === k} className="peer sr-only" />
+                    <span className="block rounded-full border border-line bg-paper px-3 py-2 text-[15px] peer-checked:border-rose-deep peer-checked:bg-rose-soft peer-checked:font-semibold">
+                      {EVENT_KINDS[k].emoji} {EVENT_KINDS[k].label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1.5 text-xs text-taupe">O QR para os convidados fica pronto na hora; depois você escolhe cores, tema e moldura das fotos.</p>
+            </fieldset>
+            <Field label="Data" htmlFor="eventDate" className="sm:col-span-2" hint="Numa viagem, o dia em que começa.">
+              <Input id="eventDate" name="eventDate" type="date" required defaultValue={f.eventDate} />
+            </Field>
+          </>
         )}
         <Field label="Seu nome" htmlFor="myName">
           <Input id="myName" name="myName" required maxLength={120} autoComplete="name" defaultValue={f.myName} />

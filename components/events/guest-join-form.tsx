@@ -6,7 +6,7 @@ import { Field, Input } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert } from "@/components/ui/misc";
 
-export function GuestJoinForm({ token, defaultName }: { token: string; defaultName?: string }) {
+export function GuestJoinForm({ token, defaultName, submitLabel = "Entrar na festa 🎉" }: { token: string; defaultName?: string; submitLabel?: string }) {
   const [state, action] = useActionState<JoinState, FormData>(joinEventAsGuest.bind(null, token), {});
   return (
     <form action={action} className="space-y-4">
@@ -15,7 +15,7 @@ export function GuestJoinForm({ token, defaultName }: { token: string; defaultNa
       </Field>
       {state.error && <Alert tone="error">{state.error}</Alert>}
       <SubmitButton size="lg" className="w-full" pendingText="Entrando…">
-        Entrar na festa 🎉
+        {submitLabel}
       </SubmitButton>
       <p className="text-center text-xs text-taupe">
         Sem cadastro e sem senha. Ao entrar você concorda com a <a href="/privacidade" className="underline">privacidade</a> do baú.

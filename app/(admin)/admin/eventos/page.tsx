@@ -6,7 +6,8 @@ import { createEvent, createTableToken, setEventStatus, updateEvent } from "@/fe
 import { CopyButton } from "@/components/admin/copy-button";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Checkbox, Field, Input, Textarea } from "@/components/ui/field";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
+import { EVENT_KINDS } from "@/lib/event-theme";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
@@ -59,7 +60,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
         <Card className="h-fit p-5">
           <h2 className="mb-3 text-2xl">Novo evento</h2>
           <form action={createEvent} className="space-y-4">
-            <Field label="Nome" htmlFor="name" hint="Ex.: Chá bar, 1 ano da Alice, Batizado">
+            <Field label="Tipo" htmlFor="kind" hint="Já vem com cores, tema e moldura combinando. Dá para mudar depois.">
+              <Select id="kind" name="kind" defaultValue="party">
+                {(Object.keys(EVENT_KINDS) as Array<keyof typeof EVENT_KINDS>).map((k) => (
+                  <option key={k} value={k}>{EVENT_KINDS[k].emoji} {EVENT_KINDS[k].label}</option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Nome" htmlFor="name" hint="Ex.: 80 anos da Vó Lúcia, Viagem a Bariloche, Chá bar">
               <Input id="name" name="name" required maxLength={80} />
             </Field>
             <Field label="Data" htmlFor="eventDate" optional>
@@ -93,6 +101,11 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     <Badge tone={st.tone}>{st.label}</Badge>
                   </div>
                   {e.description && <p className="mt-2 text-[15px] text-ink/80">{e.description}</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link href={`/admin/eventos/${e.id}`} className="rounded-full bg-rose-deep px-4 py-2 text-sm font-semibold text-white">🎨 Personalizar</Link>
+                    <Link href={`/festa/${e.id}`} className="rounded-full border border-rose/60 px-4 py-2 text-sm font-semibold text-rose-deep">Álbum</Link>
+                    <Link href={`/festa/${e.id}/telao`} className="rounded-full border border-rose/60 px-4 py-2 text-sm font-semibold text-rose-deep">📺 Telão</Link>
+                  </div>
 
                   <div className="mt-4 space-y-2">
                     <p className="text-sm font-semibold">Tokens deste evento</p>
