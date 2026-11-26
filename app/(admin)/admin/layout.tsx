@@ -22,6 +22,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
     { href: "/admin", label: "Painel" },
     { href: "/admin/aprovacao", label: "Aprovação", badge: pending },
     { href: "/admin/memorias", label: "Memórias" },
+    { href: "/admin/importar", label: "Importar fotos" },
     { href: "/admin/timeline", label: "Linha do tempo" },
     { href: "/admin/capsulas", label: "Cápsulas" },
     { href: "/admin/pessoas", label: "Pessoas" },
