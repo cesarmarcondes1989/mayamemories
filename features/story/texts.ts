@@ -1,7 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { periodLabel, type Story, type StoryChapter, type StoryItem } from "./build";
-import { aiConfigured, writeWithAI } from "./ai";
+import { aiConfigured, writeWithAI, WRITER_MODELS } from "./ai";
 
 // Textos do livro/filme: sempre há um texto para mostrar (modelo), e a IA
 // reescreve em segundo plano o que estiver faltando ou desatualizado.
@@ -16,7 +16,8 @@ function hash(s: string): string {
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
   return (h >>> 0).toString(36);
 }
-const keyFor = (items: StoryItem[]) => `${items.length}-${hash(items.map((i) => `${i.id}|${i.title}|${i.description}`).join("~"))}`;
+const captions = (i: StoryItem) => i.media.map((m) => m.analysis?.caption).filter(Boolean) as string[];
+const keyFor = (items: StoryItem[]) => `${items.length}-${hash(items.map((i) => `${i.id}|${i.title}|${i.description}|${captions(i).length}`).join("~"))}`;
 
 function sectionsOf(story: Story) {
   const all = story.chapters.flatMap((c) => c.items);
@@ -30,7 +31,10 @@ function sectionsOf(story: Story) {
 function list(items: StoryItem[], max = 40): string {
   return items
     .slice(0, max)
-    .map((i) => `- ${i.date} · ${i.type} · "${i.title ?? "sem título"}" · guardado por ${i.author}${i.description ? ` · ${i.description}` : ""}`)
+    .map((i) => {
+      const seen = captions(i).slice(0, 3);
+      return `- ${i.date} · ${i.type} · "${i.title ?? "sem título"}" · guardado por ${i.author}${i.description ? ` · ${i.description}` : ""}${seen.length ? ` · nas fotos: ${seen.join("; ")}` : ""}`;
+    })
     .join("\n");
 }
 
@@ -38,13 +42,13 @@ function template(kind: "abertura" | "capitulo" | "fim", story: Story, items: St
   const people = [...new Set(items.map((i) => i.author))];
   const names = people.length > 1 ? `${people.slice(0, -1).join(", ")} e ${people.at(-1)}` : (people[0] ?? "a família");
   if (kind === "abertura") {
-    return `${story.subject}, este livro guarda ${items.length} lembranças de ${periodLabel(story.period)}. Cada foto, cada áudio e cada palavra daqui foi escolhida por alguém que te ama: ${names}. Guardamos tudo pra você.`;
+    return `${story.subject}, este livro guarda ${items.length} lembranças de ${periodLabel(story.period, story.album)}. Cada foto, cada áudio e cada palavra daqui foi escolhida por alguém que te ama: ${names}. Guardamos tudo pra você.`;
   }
   if (kind === "fim") {
     return `Este foi só o começo. Enquanto você crescia, a família continuou guardando: um sorriso, uma visita, uma música antes de dormir. Quando ler isto, saiba que você nunca esteve só nessa história.`;
   }
   const titles = items.slice(0, 3).map((i) => i.title).filter(Boolean);
-  return `Em ${chapter!.label}, ${names} ${people.length > 1 ? "guardaram" : "guardou"} ${items.length} ${items.length === 1 ? "lembrança" : "lembranças"}${titles.length ? `: ${titles.join(", ")}` : ""}.`;
+  return `${chapter!.key.startsWith("d-") ? "No" : "Em"} ${chapter!.label}, ${names} ${people.length > 1 ? "guardaram" : "guardou"} ${items.length} ${items.length === 1 ? "lembrança" : "lembranças"}${titles.length ? `: ${titles.join(", ")}` : ""}.`;
 }
 
 /** Textos para mostrar agora + lista do que precisa ser (re)escrito. */
@@ -85,11 +89,16 @@ export async function refreshStoryTexts(vault: { id: string; ai_enabled?: boolea
       if (useAI) {
         const task =
           s.kind === "abertura"
-            ? `Escreva a abertura do livro de ${story.subject} (${periodLabel(story.period)}), apresentando o que vem pela frente.`
+            ? `Escreva a abertura do livro de ${story.subject} (${periodLabel(story.period, story.album)}), apresentando o que vem pela frente.`
             : s.kind === "fim"
-              ? `Escreva o texto de encerramento do livro de ${story.subject} (${periodLabel(story.period)}), olhando para o futuro.`
-              : `Escreva o texto de abertura do capítulo "${chapter!.label}" do livro de ${story.subject}, contando o que aconteceu nesse mês.`;
-        body = await writeWithAI(task, list(s.items), s.kind === "capitulo" ? "entre 50 e 90 palavras" : "entre 70 e 120 palavras");
+              ? `Escreva o texto de encerramento do livro de ${story.subject} (${periodLabel(story.period, story.album)}), olhando para o futuro.`
+              : `Escreva o texto de abertura do capítulo "${chapter!.label}" do livro de ${story.subject}, contando o que aconteceu nesse período. Use o que aparece nas fotos para dar cor, sem inventar nomes nem fatos.`;
+        body = await writeWithAI(
+          task,
+          list(s.items, s.kind === "capitulo" ? 60 : 40),
+          s.kind === "capitulo" ? "entre 50 e 90 palavras" : "entre 70 e 120 palavras",
+          s.kind === "capitulo" ? WRITER_MODELS.chapter : WRITER_MODELS.main,
+        );
       }
       await admin.from("story_texts").update({
         body: body ?? template(s.kind, story, s.items, chapter),

@@ -20,7 +20,7 @@ export default async function FilmPage({ params }: { params: Promise<{ periodo: 
           <div>
             <p className="font-display text-5xl text-rose-deep">O filme de {story.subject}</p>
             <p className="text-sm text-taupe">
-              {periodLabel(periodo)} · {count} de {totalAll} memórias · montado automaticamente
+              {periodLabel(periodo, story.album)} · {count} de {totalAll} memórias · montado automaticamente
               {working && " · o diretor ainda está montando o roteiro; atualize em 1 ou 2 minutos"}
             </p>
             {rationale && <p className="mt-1 max-w-2xl text-xs text-taupe">{rationale}</p>}

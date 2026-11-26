@@ -7,7 +7,7 @@ import { CopyButton } from "@/components/admin/copy-button";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/field";
-import { EVENT_KINDS } from "@/lib/event-theme";
+import { EVENT_KINDS, GUEST_EVENT_KINDS } from "@/lib/event-theme";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert, EmptyState, PageHeader } from "@/components/ui/misc";
 import { Badge } from "@/components/ui/badge";
@@ -62,7 +62,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           <form action={createEvent} className="space-y-4">
             <Field label="Tipo" htmlFor="kind" hint="Já vem com cores, tema e moldura combinando. Dá para mudar depois.">
               <Select id="kind" name="kind" defaultValue="party">
-                {(Object.keys(EVENT_KINDS) as Array<keyof typeof EVENT_KINDS>).map((k) => (
+                {GUEST_EVENT_KINDS.map((k) => (
                   <option key={k} value={k}>{EVENT_KINDS[k].emoji} {EVENT_KINDS[k].label}</option>
                 ))}
               </Select>

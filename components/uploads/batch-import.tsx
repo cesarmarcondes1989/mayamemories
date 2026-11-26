@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createMemoryDraft, finalizeAsset } from "@/features/memories/actions";
 import { importPublish, type ImportContext } from "@/features/memories/import";
+import { createAlbum } from "@/features/albums/actions";
+import type { AlbumOption } from "@/features/albums/queries";
+import { AlbumPicker, type AlbumChoice } from "@/components/albums/album-picker";
 import { uploadToSignedUrl, readMediaDuration } from "@/components/uploads/upload-engine";
 import { SERVER_MAX_BYTES } from "@/components/uploads/video-shrink";
 import { importKey } from "@/lib/import-key";
@@ -42,13 +45,15 @@ async function pool<T>(list: T[], n: number, fn: (t: T) => Promise<void>, stop: 
   );
 }
 
-export function BatchImport({ ctx }: { ctx: ImportContext }) {
+export function BatchImport({ ctx, albums }: { ctx: ImportContext; albums: AlbumOption[] }) {
   const [phase, setPhase] = useState<Phase>("pick");
   const [items, setItems] = useState<Item[]>([]);
   const [scan, setScan] = useState({ label: "", value: 0 });
   const [error, setError] = useState<string | null>(null);
   const [optimize, setOptimize] = useState(true);
   const [group, setGroup] = useState<"each" | "day">("each");
+  const [album, setAlbum] = useState<AlbumChoice>({ album: "none", newName: "" });
+  const albumId = useRef<string | null>(null);
   const [limit, setLimit] = useState<number | null>(null); // "importar só o que cabe"
   const [sent, setSent] = useState({ units: 0, bytes: 0, files: 0 });
   const [failed, setFailed] = useState<{ unit: Unit; reason: string }[]>([]);
@@ -193,7 +198,7 @@ export function BatchImport({ ctx }: { ctx: ImportContext }) {
       const descriptors = await Promise.all(
         files.map(async (f) => ({ name: f.name, size: f.size, type: f.type, durationSeconds: await readMediaDuration(f) })),
       );
-      const draft = await createMemoryDraft({ kind: "photo", occurredAt: unit.date, visibility: "family", files: descriptors });
+      const draft = await createMemoryDraft({ kind: "photo", occurredAt: unit.date, visibility: "family", eventId: albumId.current, files: descriptors });
       if (!draft.ok) throw new Error(draft.error);
       for (const t of draft.data.uploads) {
         const f = files[t.fileIndex];
@@ -221,6 +226,18 @@ export function BatchImport({ ctx }: { ctx: ImportContext }) {
   }
 
   async function run(list: Unit[]) {
+    setError(null);
+    // Álbum novo nasce uma vez só, antes do primeiro envio
+    if (album.album === "new" && !albumId.current) {
+      const created = await createAlbum(album.newName || "Importação");
+      if (!created.ok) {
+        setError(created.error);
+        return;
+      }
+      albumId.current = created.data.id;
+    } else if (album.album !== "new") {
+      albumId.current = album.album === "none" ? null : album.album;
+    }
     cancel.current = false;
     setFailed([]);
     setSent({ units: 0, bytes: 0, files: 0 });
@@ -287,6 +304,10 @@ export function BatchImport({ ctx }: { ctx: ImportContext }) {
         )}
 
         <div className="space-y-3 rounded-3xl border border-line bg-paper p-5">
+          <div>
+            <p className="mb-2 text-sm font-semibold">Em qual álbum?</p>
+            <AlbumPicker albums={albums} value={album} onChange={setAlbum} />
+          </div>
           <label className="flex items-start gap-3">
             <input type="checkbox" checked={optimize} onChange={(e) => setOptimize(e.target.checked)} className="mt-1 size-5 accent-[var(--rose-deep)]" />
             <span>
@@ -311,6 +332,7 @@ export function BatchImport({ ctx }: { ctx: ImportContext }) {
           </div>
         </div>
 
+        {error && <Alert tone="error">{error}</Alert>}
         {!fits && (
           <Alert tone="error">
             Isso passa do espaço livre em {formatBytes(needBytes - free)}.{" "}
@@ -326,7 +348,7 @@ export function BatchImport({ ctx }: { ctx: ImportContext }) {
         <p className="text-sm text-taupe">⏱ Numa conexão boa, {formatDuration(etaSeconds)}. Deixe esta tela aberta até terminar.</p>
 
         <div className="flex flex-wrap gap-3">
-          <button type="button" disabled={blocked} onClick={() => run(units)} className={buttonClasses("primary", "lg")}>
+          <button type="button" disabled={blocked || (album.album === "new" && !album.newName.trim())} onClick={() => run(units)} className={buttonClasses("primary", "lg")}>
             Importar {chosen.length} {chosen.length === 1 ? "arquivo" : "arquivos"}
           </button>
           <button type="button" onClick={() => { setItems([]); setPhase("pick"); }} className={buttonClasses("ghost", "lg")}>
@@ -379,7 +401,8 @@ export function BatchImport({ ctx }: { ctx: ImportContext }) {
       )}
       {phase === "done" && (
         <div className="flex flex-wrap gap-3">
-          <Link href="/admin/memorias" className={buttonClasses("primary")}>Ver no baú</Link>
+          <Link href={albumId.current ? `/linha-do-tempo?evento=${albumId.current}` : "/admin/memorias"} className={buttonClasses("primary")}>Ver no baú</Link>
+          <Link href="/admin/historia" className={buttonClasses("secondary")}>Avaliar as fotos para o livro</Link>
           <button type="button" onClick={() => { setItems([]); setPhase("pick"); }} className={buttonClasses("ghost")}>Importar mais</button>
         </div>
       )}

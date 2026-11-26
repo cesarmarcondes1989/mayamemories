@@ -84,4 +84,5 @@ export const KIND_WORDS: Record<EventKind, { enter: string; album: string; place
   wedding: { enter: "Entrar no casamento 💍", album: "Álbum do casamento", place: "no casamento" },
   trip: { enter: "Entrar na viagem ✈️", album: "Diário da viagem", place: "na viagem" },
   other: { enter: "Entrar ♡", album: "Álbum", place: "aqui" },
+  album: { enter: "Abrir o álbum", album: "Álbum", place: "aqui" },
 };

@@ -5,6 +5,7 @@ import { z } from "zod/v4";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { aiConfigured } from "./ai";
 import type { Story, StoryItem } from "./build";
+import { cleanPhotos, photoQuality, type PlanPhoto } from "@/lib/book-plan";
 
 // Curadoria automática do livro e do filme.
 // 1. Regras da família (texto livre -> excluir/priorizar pessoas), extraídas por IA
@@ -14,7 +15,7 @@ import type { Story, StoryItem } from "./build";
 //    a seleção final equilibra meses e pessoas.
 
 export type StoryKind = "book" | "film";
-export const CAPACITY: Record<StoryKind, number> = { book: 80, film: 30 };
+export const CAPACITY: Record<StoryKind, number> = { book: 220, film: 30 };
 
 export type StoryRules = {
   exclude: Array<{ person_id: string; name: string; reason: string }>;
@@ -23,7 +24,11 @@ export type StoryRules = {
 };
 const EMPTY_RULES: StoryRules = { exclude: [], prioritize: [], notes: "" };
 
+// Modelos por tarefa, para gastar só onde faz diferença:
+// regras da família (raro, precisa entender bem) = Opus; notas do conselho
+// (lista longa, tarefa simples) = Haiku, ~40x mais barato.
 const MODEL = "claude-opus-5-5";
+const PANEL_MODEL = "claude-haiku-5-5";
 let client: Anthropic | null = null;
 const ai = () => (client ??= new Anthropic());
 
@@ -108,7 +113,10 @@ function personasFor(story: Story, items: StoryItem[]): Persona[] {
 async function panelScores(story: Story, items: StoryItem[], kind: StoryKind, rules: StoryRules): Promise<{ scores: Map<string, number>; personas: string[] } | null> {
   if (!aiConfigured()) return null;
   const list = items
-    .map((i, n) => `${n}. ${i.date} · ${i.type}${i.media.length ? ` (${i.media.map((m) => m.type).join("+")})` : ""} · "${i.title ?? ""}" · por ${i.author}${i.description ? ` · ${i.description.slice(0, 220)}` : ""}${i.comments.length ? ` · ${i.comments.length} comentários` : ""}`)
+    .map((i, n) => {
+      const seen = i.media.map((m) => m.analysis?.caption).filter(Boolean).slice(0, 2);
+      return `${n}. ${i.date} · ${i.type}${i.media.length ? ` (${i.media.length} ${i.media.map((m) => m.type).join("+")})` : ""} · "${i.title ?? ""}" · por ${i.author}${i.description ? ` · ${i.description.slice(0, 220)}` : ""}${seen.length ? ` · na foto: ${seen.join(" / ")}` : ""}${i.comments.length ? ` · ${i.comments.length} comentários` : ""}`;
+    })
     .join("\n");
   const goal = kind === "film" ? `um filme de ~3 minutos (cabem ${CAPACITY.film})` : `um livro impresso (cabem ${CAPACITY.book})`;
   const personas = personasFor(story, items);
@@ -116,7 +124,7 @@ async function panelScores(story: Story, items: StoryItem[], kind: StoryKind, ru
     personas.map(async (p) => {
       try {
         const response = await ai().messages.parse({
-          model: MODEL,
+          model: PANEL_MODEL,
           max_tokens: 16000,
           output_config: { effort: "low", format: zodOutputFormat(ScoresSchema) },
           system:
@@ -143,9 +151,37 @@ async function panelScores(story: Story, items: StoryItem[], kind: StoryKind, ru
   return { scores, personas: personas.map((p) => p.name) };
 }
 
+// ------------------------------------------------------------ limpeza
+/**
+ * Antes de escolher: some com fotos repetidas e ruins (prints, borradas,
+ * escuras) que ninguém da família comentou. Memória que fica sem foto e sem
+ * texto/áudio sai do livro e do filme.
+ */
+export function pruneStory(story: Story): { story: Story; duplicates: number; dropped: number } {
+  const photos: PlanPhoto[] = story.chapters.flatMap((c) =>
+    c.items.flatMap((item) =>
+      item.media.filter((m) => m.type === "image").map((m) => ({ id: m.id, url: m.url, item, quality: photoQuality(m.analysis, item), caption: m.analysis?.caption ?? null, landscape: true })),
+    ),
+  );
+  const analysis = new Map(story.chapters.flatMap((c) => c.items.flatMap((i) => i.media.map((m) => [m.id, m.analysis] as const))));
+  const { kept, duplicates, dropped } = cleanPhotos(photos, (id) => analysis.get(id));
+  const keep = new Set(kept.map((p) => p.id));
+  const chapters = story.chapters
+    .map((c) => ({
+      ...c,
+      items: c.items
+        .map((i) => ({ ...i, media: i.media.filter((m) => m.type !== "image" || keep.has(m.id)) }))
+        .filter((i) => i.media.length > 0 || i.description || i.title || i.type === "letter" || i.type === "text"),
+    }))
+    .filter((c) => c.items.length > 0);
+  return { story: { ...story, chapters }, duplicates, dropped };
+}
+
 // ------------------------------------------------------------ seleção
 function heuristic(i: StoryItem): number {
-  return 4 + (i.highlight ? 3 : 0) + (i.media.length ? 1 : 0) + Math.min(2, i.comments.length * 0.7) + (i.type === "letter" || i.type === "milestone" ? 1 : 0);
+  const best = Math.max(0, ...i.media.filter((m) => m.type === "image").map((m) => photoQuality(m.analysis, i)));
+  const base = best ? best : 4 + (i.highlight ? 3 : 0) + (i.media.length ? 1 : 0) + Math.min(2, i.comments.length * 0.7);
+  return base + (i.type === "letter" || i.type === "milestone" ? 1 : 0) + (i.description ? 1 : 0);
 }
 
 /** Escolhe até `cap` memórias: melhor de cada mês primeiro, depois por nota, sem deixar uma pessoa dominar. */
@@ -182,7 +218,8 @@ export function pickItems(story: Story, kind: StoryKind, rules: StoryRules, pane
 
 export function selectionKey(story: Story, rules: StoryRules): string {
   let h = 2166136261;
-  const s = story.chapters.flatMap((c) => c.items.map((i) => i.id)).join("") + JSON.stringify(rules);
+  // Muda quando entram/saem memórias ou fotos, e quando a IA legenda as fotos
+  const s = story.chapters.flatMap((c) => c.items.map((i) => `${i.id}:${i.media.map((m) => m.id + (m.analysis?.caption ? "c" : "")).join(",")}`)).join("|") + JSON.stringify(rules);
   for (let k = 0; k < s.length; k++) h = Math.imul(h ^ s.charCodeAt(k), 16777619);
   return `${story.chapters.reduce((a, c) => a + c.items.length, 0)}-${(h >>> 0).toString(36)}`;
 }

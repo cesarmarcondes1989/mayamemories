@@ -5,7 +5,7 @@ import { Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert } from "@/components/ui/misc";
 import { cn } from "@/components/ui/cn";
-import { EVENT_KINDS } from "@/lib/event-theme";
+import { EVENT_KINDS, GUEST_EVENT_KINDS } from "@/lib/event-theme";
 
 const THEMES = [
   ["rosa", "Rosa"], ["azul", "Azul"], ["salvia", "Sálvia"], ["marronzinho", "Marronzinho"],
@@ -53,7 +53,7 @@ export function CreateVaultForm({ relationshipTypes }: { relationshipTypes: Arra
           <>
             <Field label="Que momento?" htmlFor="eventKind">
               <Select id="eventKind" name="eventKind" defaultValue="party">
-                {(Object.keys(EVENT_KINDS) as Array<keyof typeof EVENT_KINDS>).map((k) => (
+                {GUEST_EVENT_KINDS.map((k) => (
                   <option key={k} value={k}>{EVENT_KINDS[k].emoji} {EVENT_KINDS[k].label}</option>
                 ))}
               </Select>

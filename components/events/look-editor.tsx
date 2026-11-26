@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { FramedPhoto } from "@/components/events/framed-photo";
 import { EventBackdrop } from "@/components/events/event-backdrop";
-import { EVENT_KINDS, FRAMES, MOTIFS, PALETTES, paletteStyle, type EventKind, type EventLook, type FrameKey, type MotifKey, type PaletteKey } from "@/lib/event-theme";
+import { EVENT_KINDS, GUEST_EVENT_KINDS, FRAMES, MOTIFS, PALETTES, paletteStyle, type EventKind, type EventLook, type FrameKey, type MotifKey, type PaletteKey } from "@/lib/event-theme";
 import { cn } from "@/components/ui/cn";
 
 type Photo = { memoryId: string; url: string };
@@ -52,7 +52,7 @@ export function LookEditor({ initial, photos, action }: { initial: EditorInitial
         <section>
           <span className={label}>Que tipo de momento é?</span>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {(Object.keys(EVENT_KINDS) as EventKind[]).map((k) => (
+            {GUEST_EVENT_KINDS.map((k) => (
               <label key={k} className={cn("cursor-pointer rounded-2xl border bg-paper p-3 text-center", v.kind === k ? "border-rose-deep ring-2 ring-rose/50" : "border-line")}>
                 <input type="radio" name="kind" value={k} checked={v.kind === k} onChange={() => chooseKind(k)} className="sr-only" />
                 <span className="block text-2xl">{EVENT_KINDS[k].emoji}</span>

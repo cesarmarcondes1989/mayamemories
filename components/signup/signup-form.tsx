@@ -5,7 +5,7 @@ import { signUp, type SignupState } from "@/features/signup/actions";
 import { Checkbox, Field, Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Alert } from "@/components/ui/misc";
-import { EVENT_KINDS } from "@/lib/event-theme";
+import { EVENT_KINDS, GUEST_EVENT_KINDS } from "@/lib/event-theme";
 import { cn } from "@/components/ui/cn";
 import { track } from "@/components/analytics/client";
 
@@ -112,7 +112,7 @@ export function SignupForm({
             <fieldset className="sm:col-span-2">
               <legend className="mb-1.5 text-sm font-medium">Que momento?</legend>
               <div className="flex flex-wrap gap-2">
-                {(Object.keys(EVENT_KINDS) as Array<keyof typeof EVENT_KINDS>).map((k) => (
+                {GUEST_EVENT_KINDS.map((k) => (
                   <label key={k} className="cursor-pointer">
                     <input type="radio" name="eventKind" value={k} defaultChecked={(f.eventKind ?? "party") === k} className="peer sr-only" />
                     <span className="block rounded-full border border-line bg-paper px-3 py-2 text-[15px] peer-checked:border-rose-deep peer-checked:bg-rose-soft peer-checked:font-semibold">

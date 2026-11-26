@@ -1,6 +1,7 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { MEMORY_SELECT, attachMediaUrls, type MemoryRow } from "@/features/memories/queries";
+import type { PhotoAnalysis } from "@/lib/book-plan";
 
 // Junta as memórias aprovadas de um período em capítulos (um por mês).
 // Base do livro e do filme. Sempre a MESMA visão para todos ("o que a família
@@ -8,7 +9,7 @@ import { MEMORY_SELECT, attachMediaUrls, type MemoryRow } from "@/features/memor
 // privadas ou seletivas, sem cartas trancadas. Assim os textos e a seleção que
 // ficam guardados para o baú nunca carregam algo que alguém não poderia ver.
 
-export type StoryMedia = { type: string; url: string; mime: string };
+export type StoryMedia = { id: string; type: string; url: string; mime: string; analysis?: PhotoAnalysis | null };
 export type StoryItem = {
   id: string;
   title: string | null;
@@ -24,6 +25,8 @@ export type StoryItem = {
 export type StoryChapter = { key: string; label: string; items: StoryItem[] };
 export type Story = {
   period: string;
+  /** Livro de um álbum: nome e id do álbum */
+  album: { id: string; name: string } | null;
   subject: string;
   vaultTitle: string;
   chapters: StoryChapter[];
@@ -37,6 +40,33 @@ export const monthLabel = (key: string) => {
   const [y, m] = key.split("-");
   return `${MONTHS[Number(m) - 1]} de ${y}`;
 };
+export const ALBUM_PERIOD = /^a-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+export const PERIOD = /^(\d{4}|tudo|a-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/;
+
+type Grouping = "month" | "year" | "day";
+/** Capítulos: por mês; "tudo" de muitos anos vira um capítulo por ano; álbum de poucos dias, um por dia. */
+function grouping(period: string, dates: string[]): Grouping {
+  if (!dates.length) return "month";
+  const first = dates[0];
+  const last = dates[dates.length - 1];
+  if (period.startsWith("a-")) {
+    const days = new Set(dates).size;
+    const span = (new Date(last).getTime() - new Date(first).getTime()) / 86400000;
+    if (days >= 2 && span <= 31) return "day";
+    return span > 3 * 365 ? "year" : "month";
+  }
+  if (period === "tudo" && Number(last.slice(0, 4)) - Number(first.slice(0, 4)) >= 3) return "year";
+  return "month";
+}
+function chapterOf(date: string, g: Grouping, firstDay: string): { key: string; label: string } {
+  if (g === "year") return { key: date.slice(0, 4), label: date.slice(0, 4) };
+  if (g === "day") {
+    const n = Math.round((new Date(date).getTime() - new Date(firstDay).getTime()) / 86400000) + 1;
+    const [, m, d] = date.split("-");
+    return { key: `d-${date}`, label: `dia ${n} · ${Number(d)} de ${MONTHS[Number(m) - 1]}` };
+  }
+  return { key: date.slice(0, 7), label: monthLabel(date.slice(0, 7)) };
+}
 
 export async function getStory(vault: { id: string; title: string; subject_name: string }, period: string): Promise<Story> {
   const admin = createAdminClient();
@@ -52,7 +82,14 @@ export async function getStory(vault: { id: string; title: string; subject_name:
     .order("occurred_at", { ascending: true, nullsFirst: false })
     .order("created_at", { ascending: true })
     .limit(600);
-  if (/^\d{4}$/.test(period)) q = q.gte("occurred_at", `${period}-01-01`).lte("occurred_at", `${period}-12-31`);
+  let album: Story["album"] = null;
+  const albumMatch = period.match(ALBUM_PERIOD);
+  if (albumMatch) {
+    const { data: ev } = await admin.from("vault_events").select("id, name").eq("id", albumMatch[1]).eq("vault_id", vault.id).maybeSingle();
+    if (!ev) throw new Error("album not found");
+    album = { id: ev.id, name: ev.name };
+    q = q.eq("event_id", ev.id);
+  } else if (/^\d{4}$/.test(period)) q = q.gte("occurred_at", `${period}-01-01`).lte("occurred_at", `${period}-12-31`);
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   const rows = await attachMediaUrls((data ?? []) as unknown as MemoryRow[]);
@@ -72,12 +109,26 @@ export async function getStory(vault: { id: string; title: string; subject_name:
     byMemory.set(c.memory_id, [...(byMemory.get(c.memory_id) ?? []), { author: c.author?.display_name ?? "Alguém", authorId: c.author?.id ?? null, body: c.body }]);
   }
 
+  // O que o sistema já aprendeu de cada foto (repetidas, nitidez, legenda da IA)
+  const imageIds = rows.flatMap((r) => r.media_assets.filter((a) => a.media_type === "image").map((a) => a.id));
+  const analysis = new Map<string, PhotoAnalysis>();
+  for (let k = 0; k < imageIds.length; k += 500) {
+    const { data: an } = await admin
+      .from("media_analysis")
+      .select("asset_id, phash, width, height, sharpness, brightness, caption, score, category, bad")
+      .in("asset_id", imageIds.slice(k, k + 500));
+    for (const a of (an ?? []) as Array<PhotoAnalysis & { asset_id: string }>) analysis.set(a.asset_id, a);
+  }
+
+  const dateOf = (r: MemoryRow) => (r.occurred_at ?? r.created_at).slice(0, 10);
+  const sortedDates = rows.map(dateOf).sort();
+  const g = grouping(period, sortedDates);
   const chapters = new Map<string, StoryChapter>();
   const contributors = new Set<string>();
   for (const r of rows) {
-    const date = (r.occurred_at ?? r.created_at).slice(0, 10);
-    const key = date.slice(0, 7);
-    if (!chapters.has(key)) chapters.set(key, { key, label: monthLabel(key), items: [] });
+    const date = dateOf(r);
+    const { key, label } = chapterOf(date, g, sortedDates[0]);
+    if (!chapters.has(key)) chapters.set(key, { key, label, items: [] });
     const author = r.author?.display_name ?? "Família";
     contributors.add(author);
     chapters.get(key)!.items.push({
@@ -89,7 +140,7 @@ export async function getStory(vault: { id: string; title: string; subject_name:
       author,
       authorId: r.author?.id ?? null,
       highlight: r.is_highlight,
-      media: r.media_assets.filter((a) => a.url).map((a) => ({ type: a.media_type, url: a.url!, mime: a.mime_type })),
+      media: r.media_assets.filter((a) => a.url).map((a) => ({ id: a.id, type: a.media_type, url: a.url!, mime: a.mime_type, analysis: analysis.get(a.id) ?? null })),
       comments: byMemory.get(r.id) ?? [],
     });
   }
@@ -110,6 +161,7 @@ export async function getStory(vault: { id: string; title: string; subject_name:
   const coverItem = all.find((i) => i.highlight && i.media.some((m) => m.type === "image")) ?? all.find((i) => i.media.some((m) => m.type === "image"));
   return {
     period,
+    album,
     subject: vault.subject_name,
     vaultTitle: vault.title,
     chapters: [...chapters.values()],
@@ -119,4 +171,5 @@ export async function getStory(vault: { id: string; title: string; subject_name:
   };
 }
 
-export const periodLabel = (period: string) => (period === "tudo" ? "do começo até aqui" : period);
+export const periodLabel = (period: string, album?: { name: string } | null) =>
+  album ? album.name : period === "tudo" ? "do começo até aqui" : period;

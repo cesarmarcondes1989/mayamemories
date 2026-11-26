@@ -29,3 +29,13 @@ export async function saveStoryGuidance(formData: FormData) {
   revalidatePath("/admin/historia");
   redirect("/admin/historia?salvo=1");
 }
+
+/** A família decide se a IA pode olhar as fotos (versão pequena, só para legenda e nota). */
+export async function setAiVision(formData: FormData) {
+  const viewer = await requireAdmin();
+  const supabase = await createClient();
+  const { error } = await supabase.from("vaults").update({ ai_vision: formData.get("ai_vision") === "on" }).eq("id", viewer.vault.id);
+  if (error) redirect(`/admin/historia?erro=${encodeURIComponent(friendlyError(error))}`);
+  revalidatePath("/admin/historia");
+  redirect("/admin/historia?salvo=1#fotos");
+}

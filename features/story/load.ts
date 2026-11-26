@@ -4,13 +4,13 @@ import { notFound, redirect } from "next/navigation";
 import { requireMember } from "@/lib/permissions/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { getStory, type Story } from "./build";
+import { getStory, PERIOD, type Story } from "./build";
 import { refreshStoryTexts, resolveStoryTexts } from "./texts";
 import { aiConfigured } from "./ai";
 import { periodLabel } from "./build";
 import { directFilm, sanitizeScript, scriptKey, type FilmScript } from "./film-script";
 import { refreshFilmScript } from "./film-ai";
-import { applyRules, filterStory, pickItems, refreshSelection, selectionKey, type StoryKind, type StoryRules } from "./curate";
+import { applyRules, filterStory, pickItems, pruneStory, refreshSelection, selectionKey, type StoryKind, type StoryRules } from "./curate";
 
 const EMPTY: StoryRules = { exclude: [], prioritize: [], notes: "" };
 
@@ -20,7 +20,7 @@ const EMPTY: StoryRules = { exclude: [], prioritize: [], notes: "" };
  * Sempre mostra algo na hora; o que a IA melhora aparece na próxima visita.
  */
 export async function loadStory(periodo: string, kind: StoryKind) {
-  if (!/^(\d{4}|tudo)$/.test(periodo)) notFound();
+  if (!PERIOD.test(periodo)) notFound();
   const viewer = await requireMember();
   const supabase = await createClient();
   // Livro e filme mostram o que a família inteira vê: convidados de evento não entram
@@ -30,10 +30,12 @@ export async function loadStory(periodo: string, kind: StoryKind) {
   if (!vault) notFound();
   const admin = createAdminClient();
 
-  const full = await getStory(vault, periodo);
+  const full = await getStory(vault, periodo).catch(() => notFound());
   const { data: settings } = await admin.from("story_settings").select("rules").eq("vault_id", vault.id).maybeSingle();
   const rules = { ...EMPTY, ...((settings?.rules ?? {}) as Partial<StoryRules>) };
-  const base = applyRules(full, rules);
+  // Fora as repetidas e as ruins antes de escolher
+  const pruned = pruneStory(applyRules(full, rules));
+  const base = pruned.story;
   const key = selectionKey(base, rules);
 
   const { data: selections } = await admin.from("story_selections").select("kind, memory_ids, source_key, rationale, updated_at").eq("vault_id", vault.id).eq("period", periodo);
@@ -55,7 +57,7 @@ export async function loadStory(periodo: string, kind: StoryKind) {
   let film: FilmScript | null = null;
   let filmWorking = false;
   if (kind === "film" && current.story.chapters.length) {
-    const fallback = directFilm(current.story, texts, periodLabel(periodo));
+    const fallback = directFilm(current.story, texts, periodLabel(periodo, full.album));
     const useAI = vault.ai_enabled !== false && aiConfigured();
     const fkey = `${scriptKey(current.story, texts)}-${useAI ? "ai" : "auto"}`;
     const { data: row, error } = await admin.from("story_films").select("script, source_key, updated_at").eq("vault_id", vault.id).eq("period", periodo).maybeSingle();
@@ -75,6 +77,7 @@ export async function loadStory(periodo: string, kind: StoryKind) {
     // O "porquê" cita quem a família pediu para tirar: só o admin vê
     rationale: viewer.isAdmin ? current.rationale : null,
     totalAll,
+    cleaned: { duplicates: pruned.duplicates, dropped: pruned.dropped },
     working: stale.length > 0 || current.rationale === null || filmWorking,
   };
 }

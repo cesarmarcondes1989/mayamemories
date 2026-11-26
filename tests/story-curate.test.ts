@@ -14,7 +14,7 @@ function story(items: StoryItem[]): Story {
   const chapters = new Map<string, StoryItem[]>();
   for (const i of items) chapters.set(i.date.slice(0, 7), [...(chapters.get(i.date.slice(0, 7)) ?? []), i]);
   return {
-    period: "2026", subject: "Alice", vaultTitle: "Baú", years: ["2026"], cover: null,
+    period: "2026", album: null, subject: "Alice", vaultTitle: "Baú", years: ["2026"], cover: null,
     contributors: [...new Set(items.map((i) => i.author))],
     chapters: [...chapters.entries()].map(([key, its]) => ({ key, label: key, items: its })),
   };

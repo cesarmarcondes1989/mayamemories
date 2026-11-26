@@ -44,7 +44,10 @@ export const EVENT_KINDS = {
   wedding: { label: "Casamento", emoji: "💍", motif: "elegante", frame: "floral", palette: "noite" },
   trip: { label: "Viagem", emoji: "✈️", motif: "montanha", frame: "postal", palette: "azul" },
   other: { label: "Outro momento", emoji: "♡", motif: "estrelas", frame: "minimal", palette: "lavanda" },
+  album: { label: "Álbum", emoji: "📒", motif: "estrelas", frame: "minimal", palette: "lavanda" },
 } as const;
+/** Tipos que recebem convidados (o álbum é só para organizar). */
+export const GUEST_EVENT_KINDS = (Object.keys(EVENT_KINDS) as Array<keyof typeof EVENT_KINDS>).filter((k) => k !== "album");
 export type EventKind = keyof typeof EVENT_KINDS;
 
 export type EventLook = {
