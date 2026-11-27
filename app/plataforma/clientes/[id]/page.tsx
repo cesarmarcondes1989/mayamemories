@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAllPlans } from "@/features/plans/queries";
 import { PLAN_STATUS, getCustomer, type CustomerVault } from "@/features/platform/customers";
-import { saveCustomerPlan, setCustomerVaultStatus } from "@/features/platform/actions";
+import { deleteCustomer, saveCustomerPlan, setCustomerVaultStatus } from "@/features/platform/actions";
 import { startSupport } from "@/features/platform/support";
 import { SupportLink } from "@/components/support/support-link";
 import { publicEnv } from "@/lib/env";
@@ -167,6 +167,22 @@ export default async function CustomerPage({ params, searchParams }: { params: P
           </Card>
         );
       })}
+
+      <Card id="excluir" className="border-danger/30 p-6">
+        <h2 className="text-3xl text-danger">Excluir este cliente</h2>
+        <p className="mt-1 text-[15px] text-taupe">
+          Apaga de vez {c.vaults.length === 1 ? "o baú" : `os ${c.vaults.length} baús`} desta conta, com todas as memórias, fotos, vídeos,
+          pessoas, eventos e ursinhos/QR, além dos logins de quem só participava daqui. Não dá para desfazer. Use para contas de teste
+          ou quando o cliente pedir a exclusão dos dados (LGPD). Antes, se fizer sentido, peça para ele baixar tudo em Exportação.
+        </p>
+        <form action={deleteCustomer} className="mt-4 space-y-3">
+          <input type="hidden" name="account" value={a.id} />
+          <Field label={`Para confirmar, digite o e-mail do cliente${a.owner_email ? ` (${a.owner_email})` : ""}`} htmlFor="confirm">
+            <Input id="confirm" name="confirm" required autoComplete="off" placeholder={a.owner_email ?? a.name} />
+          </Field>
+          <SubmitButton variant="danger" pendingText="Excluindo…">Excluir cliente e todos os dados</SubmitButton>
+        </form>
+      </Card>
     </div>
   );
 }

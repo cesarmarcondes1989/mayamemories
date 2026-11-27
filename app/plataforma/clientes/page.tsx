@@ -11,7 +11,7 @@ export const metadata = { title: "Clientes" };
 
 const money = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; situacao?: string }> }) {
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string; situacao?: string; excluido?: string }> }) {
   const sp = await searchParams;
   const [{ rows, missing }, plans] = await Promise.all([listCustomers(sp.q), getAllPlans()]);
   const plan = new Map(plans.map((p) => [p.key, p]));
@@ -33,6 +33,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   return (
     <div className="space-y-6">
       <PageHeader eyebrow="Negócio" title="Clientes" description="Quem usa o produto, em qual plano e quanto usa. Só números: o conteúdo das famílias continua privado." />
+      {sp.excluido !== undefined && <Alert tone="success">Cliente excluído, com todos os dados{Number(sp.excluido) > 0 ? ` e ${sp.excluido} arquivos` : ""}.</Alert>}
       {missing && <Alert tone="warn">A área de clientes ainda não está ativa no banco. Aplique a migration 020 no Supabase.</Alert>}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
