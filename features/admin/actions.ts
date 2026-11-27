@@ -226,6 +226,43 @@ export async function setPersonStatus(formData: FormData) {
   redirect(`/admin/pessoas/${personId}?salvo=1`);
 }
 
+/**
+ * Exclui a pessoa do baú com tudo o que ela enviou (memórias, arquivos,
+ * comentários, visitas). Confirmação: o nome dela. O banco confere o resto.
+ */
+export async function deletePerson(formData: FormData) {
+  await requireAdmin();
+  const personId = id(formData);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("admin_delete_person", {
+    p_person_id: personId,
+    p_confirm_name: String(formData.get("confirm") ?? ""),
+  });
+  if (error) {
+    const msg = /confirmation/i.test(error.message)
+      ? "O nome digitado não confere."
+      : /admin role/i.test(error.message)
+        ? "Tire o papel de administrador desta pessoa antes de excluir."
+        : /owner|yourself/i.test(error.message)
+          ? "O dono do baú (e você mesmo) não pode ser excluído por aqui."
+          : error;
+    fail(`/admin/pessoas/${personId}`, msg);
+  }
+  const result = (data ?? {}) as { paths?: string[]; auth_user_id?: string | null; memories?: number };
+  const admin = createAdminClient();
+  const paths = (result.paths ?? []).filter(Boolean);
+  for (let k = 0; k < paths.length; k += 1000) {
+    const { error: rmError } = await admin.storage.from("memories").remove(paths.slice(k, k + 1000));
+    if (rmError) console.error("[pessoas] excluir arquivos:", rmError.message);
+  }
+  if (result.auth_user_id) {
+    const { error: authError } = await admin.auth.admin.deleteUser(result.auth_user_id);
+    if (authError) console.error("[pessoas] excluir login:", authError.message);
+  }
+  revalidatePath("/admin/pessoas");
+  redirect(`/admin/pessoas?excluida=${result.memories ?? 0}`);
+}
+
 export async function setFamilyMembership(formData: FormData) {
   const viewer = await requireAdmin();
   const personId = id(formData);

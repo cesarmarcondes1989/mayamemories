@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/permissions/viewer";
-import { Avatar, PageHeader } from "@/components/ui/misc";
+import { Alert, Avatar, PageHeader } from "@/components/ui/misc";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ROLE_LABELS } from "@/lib/constants";
@@ -25,7 +25,8 @@ type Row = {
   pending_invitation: boolean;
 };
 
-export default async function PeoplePage() {
+export default async function PeoplePage({ searchParams }: { searchParams: Promise<{ excluida?: string }> }) {
+  const sp = await searchParams;
   const { vault } = await requireAdmin();
   const supabase = await createClient();
   const [{ data }, { data: rel }] = await Promise.all([
@@ -42,6 +43,11 @@ export default async function PeoplePage() {
         description="Acesso ao portal, contribuição e visita presencial são indicadores diferentes — e nunca viram ranking."
         actions={<ButtonLink href="/admin/pessoas/nova">Adicionar pessoa</ButtonLink>}
       />
+      {sp.excluida !== undefined && (
+        <div className="mb-4">
+          <Alert tone="success">Pessoa excluída{Number(sp.excluida) > 0 ? `, com ${sp.excluida} ${sp.excluida === "1" ? "memória" : "memórias"}` : ""}.</Alert>
+        </div>
+      )}
       <div className="overflow-x-auto rounded-[var(--radius-card)] border border-line bg-paper">
         <table className="w-full min-w-[820px] text-left text-sm">
           <thead className="border-b border-line text-taupe">

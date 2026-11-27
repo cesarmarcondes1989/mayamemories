@@ -3,7 +3,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { setFamilyMembership, setPersonRole, setPersonStatus, updatePerson } from "@/features/admin/actions";
+import { deletePerson, setFamilyMembership, setPersonRole, setPersonStatus, updatePerson } from "@/features/admin/actions";
+import { Field, Input } from "@/components/ui/field";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { PersonForm } from "@/components/admin/person-form";
 import { Card } from "@/components/ui/card";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -21,7 +23,8 @@ export default async function PersonPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<{ salvo?: string; erro?: string; criada?: string }>;
 }) {
-  const V = (await requireAdmin()).vault.id;
+  const viewer = await requireAdmin();
+  const V = viewer.vault.id;
   const { id } = await params;
   const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
@@ -40,6 +43,9 @@ export default async function PersonPage({
     (o) => o.person_id === id,
   );
   const roles = ov?.roles ?? [];
+  const { count: sent } = await supabase.from("memories").select("id", { count: "exact", head: true }).eq("vault_id", V).eq("author_person_id", id).is("deleted_at", null);
+  const isSelf = person.profile_id && person.profile_id === viewer.profileId;
+  const isAdminPerson = roles.includes("admin");
 
   return (
     <>
@@ -157,6 +163,28 @@ export default async function PersonPage({
                 </li>
               ))}
             </ul>
+          </Card>
+          <Card id="excluir" className="border-danger/30 p-5">
+            <h2 className="mb-1 text-2xl text-danger">Excluir pessoa</h2>
+            {isSelf ? (
+              <p className="text-sm text-taupe">Você não pode excluir a si mesmo.</p>
+            ) : isAdminPerson ? (
+              <p className="text-sm text-taupe">Esta pessoa é administradora. Tire o papel de administrador acima antes de excluir.</p>
+            ) : (
+              <form action={deletePerson} className="space-y-3">
+                <input type="hidden" name="rid" value={id} />
+                <p className="text-sm text-taupe">
+                  Apaga {person.display_name} deste baú de vez
+                  {sent ? `, junto com ${sent === 1 ? "a memória" : `as ${sent} memórias`} que enviou (fotos, vídeos e áudios incluídos),` : ","} os
+                  comentários e as visitas. Ursinhos e convites dela deixam de funcionar. Não dá para desfazer.
+                  {sent ? " Para tirar só o acesso e guardar o que ela enviou, use “Suspender acesso”." : ""}
+                </p>
+                <Field label={`Para confirmar, digite o nome: ${person.display_name}`} htmlFor="confirm">
+                  <Input id="confirm" name="confirm" required autoComplete="off" placeholder={person.display_name} />
+                </Field>
+                <SubmitButton size="sm" variant="danger" pendingText="Excluindo…">Excluir pessoa{sent ? " e o que ela enviou" : ""}</SubmitButton>
+              </form>
+            )}
           </Card>
         </div>
       </div>

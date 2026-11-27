@@ -62,6 +62,10 @@ export async function GET() {
           "015_demo_vault": await probe("vaults", "is_demo"),
           "016_story_texts": await probe("story_selections", "kind"),
           "017_story_films": await probe("story_films", "source"),
+          "025_delete_person": await (async () => {
+            const { error } = await admin.rpc("admin_delete_person", { p_person_id: "00000000-0000-0000-0000-000000000000", p_confirm_name: "" });
+            return error?.code !== "PGRST202";
+          })(),
           "024_delete_customer": await (async () => {
             const { error } = await admin.rpc("platform_delete_account", { p_account: "00000000-0000-0000-0000-000000000000", p_confirm: "" });
             return error?.code !== "PGRST202";
