@@ -8,8 +8,8 @@ import { safeNextPath } from "@/lib/validation/schemas";
 
 export const metadata: Metadata = { title: "Entrar" };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string }> }) {
-  const { next, erro } = await searchParams;
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; erro?: string; suporte?: string }> }) {
+  const { next, erro, suporte } = await searchParams;
   // Links antigos podem trazer o erro do Supabase dentro do "next"
   const linkError = erro === "link" || /error_code=/.test(next ?? "");
   const target = /error_code=/.test(next ?? "") ? safeNextPath(next).split("?")[0] : safeNextPath(next);
@@ -18,6 +18,15 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <h1 className="text-center text-6xl">Que bom ter você aqui</h1>
       <p className="mt-3 text-center text-taupe">Entre com o seu e-mail. Mandamos um link de acesso.</p>
       <Card className="mt-8 p-6">
+        {suporte && (
+          <div className="mb-4">
+            <Alert tone={suporte === "fim" ? "info" : "warn"} title={suporte === "fim" ? "Modo suporte encerrado." : "Não deu para abrir o modo suporte."}>
+              {suporte === "fim"
+                ? "A sessão de suporte foi fechada e registrada na auditoria do baú."
+                : "O link vale 3 minutos e uma vez só. Gere outro na ficha do cliente."}
+            </Alert>
+          </div>
+        )}
         {linkError && (
           <div className="mb-4">
             <Alert tone="warn" title="Este link expirou ou já foi usado.">

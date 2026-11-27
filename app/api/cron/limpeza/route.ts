@@ -54,5 +54,8 @@ export async function GET(request: Request) {
     await admin.from("memories").delete().in("id", drafts.map((m) => m.id));
   }
 
-  return NextResponse.json({ ok: true, assets: stale?.length ?? 0, drafts: drafts?.length ?? 0 });
+  // 3. Sessões do modo suporte vencidas perdem o login
+  const { data: support } = await admin.rpc("support_expire");
+
+  return NextResponse.json({ ok: true, assets: stale?.length ?? 0, drafts: drafts?.length ?? 0, support: support ?? 0 });
 }

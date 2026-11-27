@@ -6,6 +6,7 @@ import { isPlaceholderEmail } from "@/lib/email-identity";
 import { createClient } from "@/lib/supabase/server";
 import { POLICY_VERSION } from "@/lib/constants";
 import { CURRENT_VAULT_COOKIE } from "./vault-cookie";
+import { SUPPORT_HINT_COOKIE } from "@/lib/support/constants";
 
 export type VaultSummary = {
   vault_id: string;
@@ -48,6 +49,8 @@ export type Viewer = {
   emailVerified: boolean;
   /** conta compartilhada do baú de demonstração */
   isDemo: boolean;
+  /** Dono da plataforma vendo o baú como o cliente (só leitura) */
+  support: { expiresAt: string; reason: string } | null;
   profileId: string | null;
   displayName: string;
   /** Baú em uso agora (null se a pessoa ainda não participa de nenhum). */
@@ -71,14 +74,19 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   const { data: auth } = await supabase.auth.getUser();
   if (!auth.user) return null;
 
-  const [{ data: profile }, { data: vaultRows }, { data: platform }] = await Promise.all([
+  const store = await cookies();
+  const [{ data: profile }, { data: vaultRows }, { data: platform }, { data: supportRows }] = await Promise.all([
     supabase.from("profiles").select("id, display_name, status").eq("auth_user_id", auth.user.id).maybeSingle(),
     supabase.rpc("my_vaults"),
     supabase.rpc("is_platform_admin"),
+    store.has(SUPPORT_HINT_COOKIE) ? supabase.rpc("support_state") : Promise.resolve({ data: null }),
   ]);
+  const supportRow = (Array.isArray(supportRows) ? supportRows[0] : null) as { state: string; vault_id: string; expires_at: string; reason: string } | null;
+  // Sessão de suporte vencida: tratamos como deslogado (o middleware encerra)
+  if (supportRow?.state === "expired") return null;
+  const support = supportRow?.state === "active" ? { expiresAt: supportRow.expires_at, reason: supportRow.reason } : null;
   const vaults = ((vaultRows ?? []) as VaultSummary[]).filter(() => profile?.status === "active");
-  const store = await cookies();
-  const wanted = store.get(CURRENT_VAULT_COOKIE)?.value;
+  const wanted = support ? supportRow!.vault_id : store.get(CURRENT_VAULT_COOKIE)?.value;
   const current = vaults.find((v) => v.vault_id === wanted) ?? vaults[0] ?? null;
 
   let vault: Vault | null = null;
@@ -100,6 +108,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     pendingEmail: auth.user.new_email ?? null,
     emailVerified: auth.user.app_metadata?.email_verified !== false,
     isDemo: auth.user.app_metadata?.demo === true,
+    support,
     profileId: profile?.id ?? null,
     displayName: profile?.display_name ?? "",
     vault,
@@ -107,8 +116,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     personId: current?.person_id ?? null,
     roles,
     isAdmin,
-    isPlatformAdmin: Boolean(platform),
-    canContribute: Boolean(current) && vault?.status === "active" && (isAdmin || roles.includes("contributor")),
+    isPlatformAdmin: Boolean(platform) && !support,
+    canContribute: !support && Boolean(current) && vault?.status === "active" && (isAdmin || roles.includes("contributor")),
     hasConsent,
   };
 });

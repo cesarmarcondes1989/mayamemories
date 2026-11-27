@@ -62,6 +62,7 @@ export async function GET() {
           "015_demo_vault": await probe("vaults", "is_demo"),
           "016_story_texts": await probe("story_selections", "kind"),
           "017_story_films": await probe("story_films", "source"),
+          "023_support_view": await probe("support_sessions", "auth_session_id"),
           "022_albums_photo_analysis": await probe("media_analysis", "phash"),
           "021_batch_import": await (async () => {
             // Só existe uma função: "não encontrada" (PGRST202) = migração faltando

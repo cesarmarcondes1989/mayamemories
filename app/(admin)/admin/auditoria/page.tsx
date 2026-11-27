@@ -24,7 +24,11 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const rows = (data ?? []) as unknown as Array<{
     id: number; action: string; resource_type: string; resource_id: string | null; metadata: Record<string, unknown>; created_at: string; actor: { display_name: string } | null;
   }>;
-  const types = ["memories", "people", "person_roles", "invitations", "nfc_tokens", "capsules", "capsule_items", "access_grants", "consents", "export"];
+  const types = ["memories", "people", "person_roles", "invitations", "nfc_tokens", "capsules", "capsule_items", "access_grants", "consents", "export", "support_sessions"];
+  const SUPPORT: Record<string, string> = {
+    "support.view_started": "🛟 O suporte da plataforma abriu o baú (só leitura, 30 min)",
+    "support.view_ended": "🛟 O suporte da plataforma saiu do baú",
+  };
   return (
     <>
       <PageHeader eyebrow="Registro imutável" title="Auditoria" description="Ações relevantes ficam registradas sem conteúdo sensível. Ninguém — nem administradores — pode alterar este log." />
@@ -50,9 +54,9 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
             {rows.map((r) => (
               <tr key={r.id} className="align-top">
                 <td className="px-4 py-2 whitespace-nowrap text-taupe">{formatDateTime(r.created_at)}</td>
-                <td className="px-4 py-2">{r.actor?.display_name ?? "Sistema"}</td>
+                <td className="px-4 py-2">{SUPPORT[r.action] ? "Suporte Guardei pra você" : (r.actor?.display_name ?? "Sistema")}</td>
                 <td className="px-4 py-2">
-                  <code>{r.action}</code>
+                  {SUPPORT[r.action] ? <strong>{SUPPORT[r.action]}</strong> : <code>{r.action}</code>}
                   {r.resource_id && <span className="block text-xs text-taupe">{r.resource_id.slice(0, 8)}…</span>}
                 </td>
                 <td className="px-4 py-2 text-xs text-taupe">

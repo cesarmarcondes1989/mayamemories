@@ -5,7 +5,7 @@ import { Logo } from "@/components/ui/misc";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Plataforma" };
+export const metadata = { title: { absolute: "Plataforma · Guardei pra você" } };
 
 // Painel do dono da plataforma: clientes, vitrine, planos e interessados.
 // Não dá acesso ao conteúdo de nenhuma família.

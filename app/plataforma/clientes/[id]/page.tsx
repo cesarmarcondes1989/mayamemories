@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getAllPlans } from "@/features/plans/queries";
 import { PLAN_STATUS, getCustomer, type CustomerVault } from "@/features/platform/customers";
 import { saveCustomerPlan, setCustomerVaultStatus } from "@/features/platform/actions";
+import { startSupport } from "@/features/platform/support";
+import { SupportLink } from "@/components/support/support-link";
+import { publicEnv } from "@/lib/env";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,7 +39,7 @@ function Activity({ monthly }: { monthly: CustomerVault["monthly"] }) {
   );
 }
 
-export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string; erro?: string }> }) {
+export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string; erro?: string; suporte?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const [c, plans] = await Promise.all([getCustomer(id), getAllPlans()]);
@@ -55,6 +58,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       />
       {sp.salvo && <Alert tone="success">Salvo.</Alert>}
       {sp.erro && <Alert tone="error">{sp.erro}</Alert>}
+      {sp.suporte && /^[0-9a-f]{64}$/.test(sp.suporte) && <SupportLink url={`${publicEnv.siteUrl()}/suporte/entrar?t=${sp.suporte}`} />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[
@@ -150,6 +154,16 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               {v.status !== "read_only" && <Button size="sm" variant="secondary" name="op" value="read_only">Só leitura</Button>}
               {v.status !== "archived" && <Button size="sm" variant="ghost" name="op" value="archived">Arquivar</Button>}
             </form>
+            <details className="mt-3 border-t border-line pt-3">
+              <summary className="cursor-pointer text-sm font-semibold">🛟 Ver como o cliente (modo suporte, só leitura)</summary>
+              <form action={startSupport} className="mt-3 space-y-2">
+                <input type="hidden" name="vid" value={v.id} />
+                <input type="hidden" name="acc" value={a.id} />
+                <Textarea name="reason" required minLength={5} maxLength={500} placeholder="Motivo. Ex.: cliente disse que o livro não abre. A família vê este motivo na auditoria do baú." />
+                <p className="text-xs text-taupe">Você entra como o dono do baú por 30 minutos, sem poder salvar nada. Fica registrado na auditoria do baú, com o motivo.</p>
+                <SubmitButton pendingText="Gerando link…">Gerar link de acesso</SubmitButton>
+              </form>
+            </details>
           </Card>
         );
       })}

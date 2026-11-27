@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/permissions/viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -8,7 +9,10 @@ import { EventShell } from "@/components/events/event-landing";
 import { FramedPhoto } from "@/components/events/framed-photo";
 import { ButtonLink } from "@/components/ui/button";
 
-export const metadata: Metadata = { title: "Álbum" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const ev = await getEventPage((await params).id);
+  return { title: { absolute: pageTitle(ev?.name) } };
+}
 export const dynamic = "force-dynamic";
 
 /** Álbum da festa/viagem: fotos com a moldura do evento, vídeos, áudios e cartas. */

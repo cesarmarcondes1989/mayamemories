@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { subjectWords } from "@/lib/subject";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -80,7 +81,13 @@ function EventActions({ eventId, eventName }: { eventId: string; eventName: stri
   );
 }
 
-export const metadata: Metadata = { title: "Ursinho" };
+/** Aba com o nome do evento (QR de mesa) ou do baú (ursinho de uma pessoa). */
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("resolve_nfc_token", { p_public_id: (await params).token });
+  const r = (Array.isArray(data) ? data[0] : null) as Resolved | null;
+  return { title: { absolute: pageTitle(r?.event_name ?? r?.vault_title?.replace(/^Baú (da|do|de) /i, "")) } };
+}
 export const dynamic = "force-dynamic";
 
 /**

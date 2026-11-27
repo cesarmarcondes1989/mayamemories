@@ -5,6 +5,8 @@ import { HashSessionHandler } from "@/components/auth/hash-session";
 import { getViewer } from "@/lib/permissions/viewer";
 import { isSupabaseConfigured } from "@/lib/env";
 import { DemoBanner } from "@/components/demo/demo-banner";
+import { SupportBanner } from "@/components/support/support-banner";
+import { pageTitle } from "@/lib/page-title";
 
 // Títulos: letra desenhada à mão. Texto: sans arredondada. Cartas: manuscrita.
 // Arquivos da Google Fonts (licença OFL) hospedados no projeto: o build não
@@ -20,8 +22,18 @@ const display = localFont({
 const body = localFont({ src: "./fonts/nunito-200-1000-latin.woff2", weight: "200 1000", variable: "--font-body", display: "swap" });
 const hand = localFont({ src: "./fonts/caveat-400-700-latin.woff2", weight: "400 700", variable: "--font-hand", display: "swap" });
 
-export const metadata: Metadata = {
-  title: { default: "Guardei pra você", template: "%s · Guardei pra você" },
+/**
+ * Título da aba: "<nome da criança ou do evento> · Guardei pra você" em todas
+ * as páginas do baú. Páginas de evento/QR/livro definem o próprio nome.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  const viewer = isSupabaseConfigured() ? await getViewer().catch(() => null) : null;
+  const name = viewer?.vault?.subject_name?.trim() || viewer?.vault?.title?.trim();
+  const title = pageTitle(name);
+  return { ...BASE_METADATA, title: { default: title, template: title } };
+}
+
+const BASE_METADATA: Metadata = {
   description: "Guardei pra você: o baú da família para a criança abrir quando crescer.",
   robots: { index: false, follow: false, nocache: true, googleBot: { index: false, follow: false } },
   icons: { icon: "/icon.svg" },
@@ -41,6 +53,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="pt-BR" data-theme={viewer?.vault?.theme ?? "rosa"} className={`${display.variable} ${body.variable} ${hand.variable}`}>
       <body className="text-ink antialiased">
         <HashSessionHandler />
+        {viewer?.support && <SupportBanner expiresAt={viewer.support.expiresAt} reason={viewer.support.reason} />}
         {viewer?.isDemo && <DemoBanner />}
         {children}
       </body>

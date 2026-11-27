@@ -51,6 +51,24 @@ export async function updateSession(request: NextRequest) {
   const isAuthenticated = Boolean(data?.claims?.sub);
 
   const path = request.nextUrl.pathname;
+
+  // Modo suporte: sessão marcada no banco é só leitura e vence em 30 minutos
+  if (isAuthenticated && request.cookies.has("gpv_suporte")) {
+    const { data: st } = await supabase.rpc("support_state");
+    const state = (Array.isArray(st) ? st[0] : null) as { state: string } | null;
+    const mutating = !["GET", "HEAD", "OPTIONS"].includes(request.method);
+    if (state?.state === "expired") {
+      await supabase.auth.signOut({ scope: "local" });
+      const out = NextResponse.redirect(new URL("/entrar?suporte=fim", request.nextUrl.origin), 303);
+      response.cookies.getAll().forEach((c) => out.cookies.set(c));
+      out.cookies.delete("gpv_suporte");
+      return out;
+    }
+    if (state?.state === "active" && mutating && path !== "/suporte/sair") {
+      return new NextResponse("Modo suporte: só leitura. Nada foi salvo.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+  }
+
   if (!isAuthenticated && PROTECTED_PREFIXES.some((p) => path === p || path.startsWith(p + "/"))) {
     const redirect = request.nextUrl.clone();
     redirect.pathname = "/entrar";

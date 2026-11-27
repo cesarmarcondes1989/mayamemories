@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { pageTitle } from "@/lib/page-title";
 import { notFound } from "next/navigation";
 import { requireMember } from "@/lib/permissions/viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -9,7 +10,10 @@ import { paletteStyle } from "@/lib/event-theme";
 import { publicEnv } from "@/lib/env";
 import { qrSvg } from "@/lib/qr";
 
-export const metadata: Metadata = { title: "Telão" };
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const ev = await getEventPage((await params).id);
+  return { title: { absolute: pageTitle(ev?.name) } };
+}
 export const dynamic = "force-dynamic";
 
 export default async function TelaoPage({ params }: { params: Promise<{ id: string }> }) {
