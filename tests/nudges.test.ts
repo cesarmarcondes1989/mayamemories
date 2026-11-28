@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { boldParts, pickNudge, subjectCounter, type MemoryStats } from "@/lib/nudges";
+import { boldParts, letterMilestone, pickNudge, subjectCounter, type MemoryStats } from "@/lib/nudges";
 
 const now = new Date("2027-05-01T12:00:00-03:00");
 const base: MemoryStats = {
@@ -29,5 +29,23 @@ describe("nudges", () => {
   });
   it("splits bold markup", () => {
     expect(boldParts("a **b** c")).toEqual([{ text: "a ", bold: false }, { text: "b", bold: true }, { text: " c", bold: false }]);
+  });
+});
+
+describe("nudges por idade e tipo de baú", () => {
+  const now = new Date("2027-05-01T12:00:00-03:00");
+  const s = { ...base, my_total: 2, my_last_at: "2027-04-30T12:00:00-03:00", my_last_photo_at: "2027-04-30T12:00:00-03:00", my_last_audio_at: "x", my_letters: 0 };
+  it("criança pequena: carta para abrir aos 15", () => {
+    expect(letterMilestone({ ...s, birth_date: "2025-01-01" }, now)).toBe("abrir aos 15 anos");
+  });
+  it("já passou dos 15: sugere o próximo marco", () => {
+    expect(letterMilestone({ ...s, birth_date: "2010-01-01" }, now)).toBe("abrir aos 18 anos");
+    expect(letterMilestone({ ...s, birth_date: "1946-11-29" }, now)).toBe("abrir no próximo aniversário");
+  });
+  it("baú de evento nunca fala em crescer", () => {
+    for (let k = 0; k < 10; k++) {
+      const n = pickNudge({ ...s, vault_kind: "event", subject_name: "Edméa Renó 80 anos" }, now, k / 10);
+      expect(n.text).not.toMatch(/15 anos|crescer|mudou um monte/);
+    }
   });
 });

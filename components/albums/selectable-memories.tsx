@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { moveToAlbum } from "@/features/albums/actions";
+import { deleteMemories, moveToAlbum } from "@/features/albums/actions";
 import type { AlbumOption } from "@/features/albums/queries";
 import { AlbumPicker, type AlbumChoice } from "@/components/albums/album-picker";
 import { buttonClasses } from "@/components/ui/button";
@@ -29,7 +29,24 @@ export function SelectableMemories({ items, albums }: { items: Array<{ id: strin
       const r = await moveToAlbum([...selected], choice.album, choice.newName);
       if (!r.ok) return setMsg({ ok: false, text: r.error });
       const name = choice.album === "none" ? "fora dos álbuns" : choice.album === "new" ? `no álbum “${choice.newName}”` : `em “${albums.find((a) => a.id === choice.album)?.name ?? "álbum"}”`;
-      setMsg({ ok: true, text: `${r.data.moved} ${r.data.moved === 1 ? "memória agora está" : "memórias agora estão"} ${name}.` });
+      setMsg({
+        ok: true,
+        text: r.data.moved === 0
+          ? `Nada mudou: ${selected.size === 1 ? "essa memória já estava" : "essas memórias já estavam"} ${name}.`
+          : `${r.data.moved} ${r.data.moved === 1 ? "memória agora está" : "memórias agora estão"} ${name}.`,
+      });
+      setSelected(new Set());
+      router.refresh();
+    });
+  }
+
+  function remove() {
+    const n = selected.size;
+    if (!window.confirm(`Excluir ${n === 1 ? "esta memória" : `estas ${n} memórias`} de vez, com fotos, vídeos e áudios? Não dá para desfazer.`)) return;
+    start(async () => {
+      const r = await deleteMemories([...selected]);
+      if (!r.ok) return setMsg({ ok: false, text: r.error });
+      setMsg({ ok: true, text: `${r.data.deleted} ${r.data.deleted === 1 ? "memória excluída" : "memórias excluídas"}.` });
       setSelected(new Set());
       router.refresh();
     });
@@ -41,7 +58,7 @@ export function SelectableMemories({ items, albums }: { items: Array<{ id: strin
         <button type="button" onClick={() => setSelected(all ? new Set() : new Set(items.map((i) => i.id)))} className={buttonClasses("secondary", "sm")}>
           {all ? "Desmarcar todas" : `Selecionar todas (${items.length})`}
         </button>
-        <span className="text-taupe">Marque as memórias para colocar num álbum.</span>
+        <span className="text-taupe">Marque as memórias para colocar num álbum ou excluir.</span>
       </div>
       {msg && <p className={cn("mb-4 rounded-2xl px-4 py-3 text-[15px]", msg.ok ? "bg-sage-soft text-[#46523f]" : "bg-danger-soft text-danger")}>{msg.text}</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -62,7 +79,12 @@ export function SelectableMemories({ items, albums }: { items: Array<{ id: strin
               <AlbumPicker albums={albums} value={choice} onChange={setChoice} noneLabel="Tirar de qualquer álbum" />
             </div>
             <button type="button" disabled={pending || (choice.album === "new" && !choice.newName.trim())} onClick={move} className={buttonClasses("primary", "lg")}>
-              {pending ? "Movendo…" : "Mover"}
+              {pending ? "Aguarde…" : "Mover"}
+            </button>
+          </div>
+          <div className="mt-3 flex justify-end border-t border-line pt-3">
+            <button type="button" disabled={pending} onClick={remove} className={buttonClasses("danger", "sm")}>
+              🗑 Excluir {selected.size === 1 ? "a selecionada" : `as ${selected.size} selecionadas`}
             </button>
           </div>
         </div>

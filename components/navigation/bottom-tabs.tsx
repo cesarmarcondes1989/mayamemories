@@ -14,6 +14,14 @@ const TABS = [
 /** Barra inferior fixa no celular (estilo app). Some no computador. */
 export function BottomTabs() {
   const pathname = usePathname();
+  const onComposer = pathname.startsWith("/enviar/") || pathname === "/cartas/nova";
+  function submitComposer() {
+    const form = document.querySelector<HTMLFormElement>("form[data-composer]");
+    if (!form) return;
+    form.requestSubmit();
+    // Se faltar algo (ex.: nenhuma foto), mostra o aviso que aparece no fim do formulário
+    setTimeout(() => form.querySelector('[type="submit"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 150);
+  }
   return (
     <nav
       aria-label="Navegação"
@@ -22,6 +30,23 @@ export function BottomTabs() {
       <ul className="mx-auto grid max-w-md grid-cols-5">
         {TABS.map((t) => {
           const active = pathname === t.href || pathname.startsWith(t.href + "/") || (t.primary && pathname.startsWith("/enviar"));
+          // Já na tela de enviar: o botão do meio ENVIA o que está na tela
+          if (t.primary && onComposer) {
+            return (
+              <li key={t.href}>
+                <button
+                  type="button"
+                  onClick={submitComposer}
+                  className="flex w-full flex-col items-center gap-0.5 py-2 text-[11px] font-semibold text-rose-deep"
+                >
+                  <span aria-hidden="true" className="-mt-5 grid size-12 place-items-center rounded-full bg-rose-deep text-xl text-white shadow-[var(--shadow-soft)]">
+                    ➤
+                  </span>
+                  Enviar
+                </button>
+              </li>
+            );
+          }
           return (
             <li key={t.href}>
               <Link

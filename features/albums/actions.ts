@@ -5,6 +5,7 @@ import { requireAdmin } from "@/lib/permissions/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError, type ActionResult } from "@/lib/errors";
 import { EVENT_KINDS } from "@/lib/event-theme";
+import { purgeMemoryFiles } from "@/features/memories/purge";
 
 // Álbuns: criar e mover memórias em lote. O banco confere o admin de novo.
 
@@ -55,4 +56,26 @@ export async function moveToAlbum(ids: string[], album: string, newName?: string
   revalidatePath("/admin/memorias");
   revalidatePath("/admin/eventos");
   return { ok: true, data: { moved: Number(data ?? 0), albumId: target } };
+}
+
+/** Exclui várias memórias de uma vez (com os arquivos). Mesmo caminho do "Excluir" de cada memória. */
+export async function deleteMemories(ids: string[]): Promise<ActionResult<{ deleted: number }>> {
+  await requireAdmin();
+  const memoryIds = ids.filter((i) => UUID.test(i)).slice(0, 500);
+  if (!memoryIds.length) return { ok: false, error: "Escolha pelo menos uma memória." };
+  const supabase = await createClient();
+  let deleted = 0;
+  let lastError: unknown = null;
+  for (const id of memoryIds) {
+    const { error } = await supabase.rpc("moderate_memory", { p_memory_id: id, p_action: "remove", p_note: null });
+    if (error) {
+      lastError = error;
+      continue;
+    }
+    await purgeMemoryFiles(id);
+    deleted++;
+  }
+  revalidatePath("/admin", "layout");
+  if (!deleted && lastError) return { ok: false, error: friendlyError(lastError) };
+  return { ok: true, data: { deleted } };
 }

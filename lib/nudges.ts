@@ -3,6 +3,8 @@
 
 export type MemoryStats = {
   enabled: boolean;
+  /** "event" = baú de festa/homenagem (pessoa adulta ou ocasião): sem "quando crescer" */
+  vault_kind?: "child" | "event";
   subject_name: string;
   birth_date: string | null;
   expected_birth_date: string | null;
@@ -49,10 +51,45 @@ const RECORD = { href: "/enviar/audio", label: "Gravar agora" };
 const LETTER = { href: "/cartas/nova", label: "Escrever carta" };
 const WRITE = { href: "/enviar/mensagem", label: "Escrever" };
 
+/** Idade em anos completos (null se não sabemos). */
+export function ageOf(s: MemoryStats, now = new Date()): number | null {
+  if (!s.birth_date) return s.expected_birth_date ? 0 : null;
+  const b = new Date(`${s.birth_date}T12:00:00-03:00`);
+  let age = now.getFullYear() - b.getFullYear();
+  if (now.getMonth() < b.getMonth() || (now.getMonth() === b.getMonth() && now.getDate() < b.getDate())) age--;
+  return Math.max(0, age);
+}
+
+/** Para quando sugerir a carta: um marco que ainda está no futuro. */
+export function letterMilestone(s: MemoryStats, now = new Date()): string {
+  const age = ageOf(s, now);
+  if (s.vault_kind === "event" || age === null) return "ler daqui a um ano, lembrando de hoje";
+  for (const m of [15, 18, 21, 30]) if (age < m) return `abrir aos ${m} anos`;
+  return "abrir no próximo aniversário";
+}
+
+/** Baú de festa/homenagem: incentivos sobre o momento, não sobre "crescer". */
+function eventNudge(s: MemoryStats, seed: number): Nudge {
+  const name = s.subject_name || "este dia";
+  const options: Nudge[] = [];
+  if (s.my_total === 0) {
+    return { text: `Você ainda não guardou nada em **${name}**. Tem uma foto de hoje aí no celular? 📷`, cta: SEND_PHOTO };
+  }
+  if (!s.my_last_audio_at) options.push({ text: `Grava um recado de voz de 30 segundos. Daqui a uns anos, ouvir isso vai valer ouro. 🎙️`, cta: RECORD });
+  if (s.my_letters === 0) options.push({ text: `Uma carta pra ser aberta daqui a um ano, lembrando de **${name}**. ✉️`, cta: LETTER });
+  options.push(
+    { text: `Você já guardou **${s.my_total} ${s.my_total === 1 ? "lembrança" : "lembranças"}** aqui. Mais uma foto? ♡`, cta: SEND_PHOTO },
+    { text: `Qual foi o momento que você não quer esquecer? Escreve aqui.`, cta: WRITE },
+  );
+  return options[Math.min(options.length - 1, Math.floor(seed * options.length))];
+}
+
 /** Escolhe UMA mensagem. `seed` (0..1) faz a mensagem variar a cada visita. */
 export function pickNudge(s: MemoryStats, now = new Date(), seed = Math.random()): Nudge {
+  if (s.vault_kind === "event") return eventNudge(s, seed);
   const name = s.subject_name || "Maya";
   const options: Nudge[] = [];
+  const age = ageOf(s, now);
 
   if (s.next_capsule) {
     const left = Math.max(0, -daysBetween(s.next_capsule.opens_at, now));
@@ -74,8 +111,12 @@ export function pickNudge(s: MemoryStats, now = new Date(), seed = Math.random()
   const since = s.my_last_at ? daysBetween(s.my_last_at, now) : null;
   if (since !== null && since >= 7) {
     options.push(
-      { text: `**${since} dias** sem notícias suas… a ${name} mudou um monte desde então. O que você viu de novo?`, cta: SEND_PHOTO },
-      { text: `Daqui a 15 anos ela vai querer saber como foi esse mês. Conta pra ela? (faz **${since} dias** da sua última lembrança)`, cta: WRITE },
+      age !== null && age < 18
+        ? { text: `**${since} dias** sem notícias suas… a ${name} mudou um monte desde então. O que você viu de novo?`, cta: SEND_PHOTO }
+        : { text: `**${since} dias** sem notícias suas… que tal uma foto de agora pra ${name}?`, cta: SEND_PHOTO },
+      age !== null && age < 15
+        ? { text: `Daqui a uns anos ela vai querer saber como foi esse mês. Conta pra ela? (faz **${since} dias** da sua última lembrança)`, cta: WRITE }
+        : { text: `Faz **${since} dias** da sua última lembrança. O que aconteceu de bom desde então?`, cta: WRITE },
     );
   }
   const photoSince = s.my_last_photo_at ? daysBetween(s.my_last_photo_at, now) : null;
@@ -89,7 +130,7 @@ export function pickNudge(s: MemoryStats, now = new Date(), seed = Math.random()
     options.push({ text: `A ${name} ainda não conhece a sua voz por aqui. Grava 30 segundinhos pra ela? 🎙️`, cta: RECORD });
   }
   if (s.my_letters === 0) {
-    options.push({ text: `Uma carta sua pra ${name} abrir aos 15 anos. Imagina a cara dela lendo… ✉️`, cta: LETTER });
+    options.push({ text: `Uma carta sua pra ${name} ${letterMilestone(s, now)}. Imagina a cara dela lendo… ✉️`, cta: LETTER });
   }
   options.push(
     { text: `Você já guardou **${s.my_total} ${s.my_total === 1 ? "lembrança" : "lembranças"}** pra ${name}. Que tal mais uma hoje? ♡`, cta: SEND_PHOTO },

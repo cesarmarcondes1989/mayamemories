@@ -344,7 +344,7 @@ export function MemoryComposer({
   }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form onSubmit={onSubmit} className="space-y-6" data-composer>
       {kind === "audio" && (
         <AudioRecorder
           maxSeconds={limits.audio.max_seconds ?? 600}
@@ -444,7 +444,7 @@ export function MemoryComposer({
         htmlFor="title"
         optional
       >
-        <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={kind === "letter" ? "Para quando você fizer 15 anos" : ""} />
+        <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={kind === "letter" ? "Ex.: Para ler no seu próximo aniversário" : ""} />
       </Field>
 
       <Field
