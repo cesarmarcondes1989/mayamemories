@@ -13,7 +13,8 @@ export function ReadOnlyGuard() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onSubmit = (e: Event) => {
       const form = e.target as HTMLFormElement | null;
-      if (form?.getAttribute("action") === "/suporte/sair") return;
+      // Sair do modo suporte e o chat de ajuda (não grava nada no baú) continuam funcionando
+      if (form?.getAttribute("action") === "/suporte/sair" || form?.hasAttribute("data-support-ok")) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       setShown(true);

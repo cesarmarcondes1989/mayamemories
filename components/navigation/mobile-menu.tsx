@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/components/ui/cn";
 
 /** Menu “☰” para telas pequenas: abre a lista completa de páginas. */
-export function MobileMenu({ links, footer }: { links: Array<{ href: string; label: string; badge?: number }>; footer?: React.ReactNode }) {
+export function MobileMenu({ links = [], footer, badge, children }: { links?: Array<{ href: string; label: string; badge?: number }>; footer?: React.ReactNode; badge?: number; children?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   useEffect(() => setOpen(false), [pathname]);
@@ -19,7 +19,7 @@ export function MobileMenu({ links, footer }: { links: Array<{ href: string; lab
       document.body.style.overflow = prev;
     };
   }, [open]);
-  const pending = links.reduce((a, l) => a + (l.badge ?? 0), 0);
+  const pending = badge ?? links.reduce((a, l) => a + (l.badge ?? 0), 0);
   return (
     <>
       <button
@@ -44,6 +44,7 @@ export function MobileMenu({ links, footer }: { links: Array<{ href: string; lab
           >
             ✕ Fechar
           </button>
+          {children ? <div className="mx-auto max-w-md">{children}</div> : null}
           <ul className="mx-auto grid max-w-md gap-2">
             {links.map((l) => {
               const active = pathname === l.href || (l.href !== "/admin" && pathname.startsWith(l.href + "/"));

@@ -64,7 +64,7 @@ export async function updateSession(request: NextRequest) {
       out.cookies.delete("gpv_suporte");
       return out;
     }
-    if (state?.state === "active" && mutating && path !== "/suporte/sair") {
+    if (state?.state === "active" && mutating && path !== "/suporte/sair" && path !== "/api/ajuda") {
       return new NextResponse("Modo suporte: só leitura. Nada foi salvo.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
   }

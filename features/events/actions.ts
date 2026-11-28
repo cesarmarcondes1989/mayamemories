@@ -102,7 +102,8 @@ export async function createTableToken(formData: FormData) {
   if (error) fail(error);
   revalidatePath("/admin/eventos");
   revalidatePath("/admin/tokens");
-  redirect("/admin/eventos?token=1");
+  revalidatePath("/admin/qr");
+  redirect(formData.get("returnTo") === "/admin/qr" ? "/admin/qr?criado=1" : "/admin/eventos?token=1");
 }
 
 /** Personalização da festa/viagem (cores, tema, moldura, textos, capa, o que aceitar). */

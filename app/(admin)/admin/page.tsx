@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/permissions/viewer";
-import { PageHeader, Stat } from "@/components/ui/misc";
+import { Stat } from "@/components/ui/misc";
 import { Card } from "@/components/ui/card";
 import { formatBytes, formatDate, formatDateTime } from "@/lib/format";
 import { VerifyEmailBanner } from "@/components/account/verify-email-banner";
 import { Alert } from "@/components/ui/misc";
 import { ButtonLink } from "@/components/ui/button";
+import { cn } from "@/components/ui/cn";
 
 export const metadata: Metadata = { title: "Painel" };
 
@@ -35,6 +36,27 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
   const supabase = await createClient();
   const { data } = await supabase.rpc("admin_dashboard_stats", { p_vault_id: vault.id });
   const s = data as Stats;
+  const { data: firstEvent } = await supabase.from("vault_events").select("id").eq("vault_id", vault.id).eq("status", "open").neq("kind", "album").order("created_at").limit(1).maybeSingle();
+  const pendingAll = s.pending_review + s.pending_comments + s.pending_deletions;
+  const approve = { icon: "✅", label: "Aprovar envios", hint: pendingAll ? `${pendingAll} esperando você` : "Nada esperando", href: "/admin/aprovacao", badge: pendingAll, primary: pendingAll > 0 };
+  const tasks: Array<{ icon: string; label: string; hint?: string; href: string; badge?: number; primary?: boolean }> =
+    vault.kind === "event"
+      ? [
+          { icon: "📱", label: "QR code da festa", hint: "Ver, baixar e imprimir", href: "/admin/qr", primary: pendingAll === 0 },
+          approve,
+          { icon: "📺", label: "Abrir o telão", hint: "Fotos ao vivo na TV", href: firstEvent ? `/festa/${firstEvent.id}/telao` : "/admin/eventos" },
+          { icon: "📸", label: "Ver as fotos", hint: `${s.photos_videos} até agora`, href: "/admin/memorias" },
+          { icon: "🎨", label: "Cores e moldura", hint: "A cara da festa", href: firstEvent ? `/admin/eventos/${firstEvent.id}` : "/admin/eventos" },
+          { icon: "📖", label: "Livro e filme", hint: "Montados sozinhos", href: "/admin/historia" },
+        ]
+      : [
+          approve,
+          { icon: "📸", label: "Guardar uma memória", hint: "Foto, vídeo, áudio, carta", href: "/enviar/foto", primary: pendingAll === 0 },
+          { icon: "👋", label: "Chamar a família", hint: "Cadastrar e convidar", href: "/admin/pessoas/nova" },
+          { icon: "📱", label: "QR codes e ursinhos", hint: "A chave de cada pessoa", href: "/admin/qr" },
+          { icon: "🗂️", label: "Importar muitas fotos", hint: "Do celular, pasta ou .zip", href: "/admin/importar" },
+          { icon: "📖", label: "Livro e filme", hint: "Montados sozinhos", href: "/admin/historia" },
+        ];
   return (
     <>
       {!viewer.emailVerified && <VerifyEmailBanner email={viewer.email} />}
@@ -49,7 +71,9 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
             {[
               ["📸", "Guarde a primeira memória", "Uma foto, um áudio, uma carta.", "/enviar/foto"],
               ["👵", "Chame a família", "Cadastre as pessoas e gere o QR ou ursinho de cada uma.", "/admin/pessoas/nova"],
-              ["🎉", "Tem festa vindo?", "Crie um evento com token de mesa para os convidados.", "/admin/eventos"],
+              vault.kind === "event"
+                ? ["📱", "Imprima o QR da festa", "Coloque nas mesas: os convidados escaneiam e mandam fotos.", "/admin/qr"]
+                : ["🎉", "Tem festa vindo?", "Crie um evento com token de mesa para os convidados.", "/admin/eventos"],
             ].map(([icon, title, text, href], i) => (
               <li key={href} className="rounded-3xl bg-paper p-4 shadow-[var(--shadow-soft)]">
                 <p className="text-2xl" aria-hidden="true">{icon}</p>
@@ -61,7 +85,29 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           </ol>
         </Card>
       )}
-      <PageHeader eyebrow="Visão geral" title="Painel" description="Acessos ao portal não são visitas: cada indicador é contado separadamente." />
+      <h1 className="text-5xl">O que você quer fazer?</h1>
+      <p className="mt-1 mb-5 text-[15px] text-taupe">Os atalhos mais usados. Ficou com dúvida? Toque em <strong>💬 Ajuda</strong>, no canto da tela.</p>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        {tasks.map((t) => (
+          <Link
+            key={t.href + t.label}
+            href={t.href}
+            className={cn(
+              "group relative flex min-h-28 flex-col justify-between rounded-[var(--radius-card)] border p-4 shadow-[var(--shadow-soft)] transition-all hover:-translate-y-0.5 hover:shadow-md",
+              t.primary ? "border-rose-deep bg-rose-deep text-white" : "border-line bg-paper hover:border-rose-deep/50",
+            )}
+          >
+            <span className="text-3xl" aria-hidden="true">{t.icon}</span>
+            <span>
+              <span className="block text-lg leading-tight font-semibold">{t.label}</span>
+              {t.hint && <span className={cn("text-sm", t.primary ? "text-white/85" : "text-taupe")}>{t.hint}</span>}
+            </span>
+            {t.badge ? <span className="absolute top-3 right-3 rounded-full bg-white px-2 py-0.5 text-sm font-bold text-rose-deep shadow">{t.badge}</span> : null}
+          </Link>
+        ))}
+      </div>
+
+      <h2 className="mt-10 mb-3 text-3xl">Números do baú</h2>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Aguardando aprovação" value={s.pending_review + s.pending_comments} hint={`${s.pending_comments} comentários`} href="/admin/aprovacao" />
         <Stat label="Pessoas" value={s.people} hint={`${s.active_people} com conta ativa`} href="/admin/pessoas" />
@@ -113,7 +159,6 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
           </Link>
         </Card>
       </div>
-      <p className="mt-6 text-sm text-taupe">Estado dos backups: consulte docs/backup.md — os backups rodam fora da aplicação.</p>
     </>
   );
 }
