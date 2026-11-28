@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+  <body style="margin:0;background:#FDF3F4;font-family:Georgia,serif;color:#383431">
+    <div style="max-width:480px;margin:0 auto;padding:40px 24px;text-align:center">
+      <p style="font-size:30px;color:#D97A92;margin:0;font-style:italic">guardei pra você ♡</p>
+      <h1 style="font-weight:normal;font-size:26px">Confirme seu e-mail</h1>
+      <p style="font-family:Arial,sans-serif;font-size:15px;color:#776C67;line-height:1.6">
+        Falta só confirmar seu e-mail para entrar no seu baú. O link vale por pouco tempo e só pode ser usado uma vez.
+      </p>
+      <p style="margin:32px 0">
+        <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next={{ .RedirectTo }}"
+           style="background:#D97A92;color:#FFFDF9;text-decoration:none;padding:14px 28px;border-radius:999px;font-family:Arial,sans-serif;font-size:15px">
+          Entrar
+        </a>
+      </p>
+      <p style="font-family:Arial,sans-serif;font-size:13px;color:#776C67;margin-top:8px">Se o botão disser que o link expirou, digite este código na tela de entrar:</p>
+      <p style="font-family:'Courier New',monospace;font-size:30px;letter-spacing:8px;color:#383431;margin:6px 0 28px">{{ .Token }}</p>
+      <p style="font-family:Arial,sans-serif;font-size:12px;color:#776C67">Se você não pediu este link, ignore este e-mail.</p>
+    </div>
+  </body>
+</html>

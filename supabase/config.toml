@@ -41,6 +41,10 @@ otp_expiry = 3600
 subject = "Seu link de acesso ao Maya Memories"
 content_path = "./supabase/templates/magic_link.html"
 
+[auth.email.template.confirmation]
+subject = "Confirme seu e-mail no Guardei pra você"
+content_path = "./supabase/templates/confirm_signup.html"
+
 [auth.email.template.invite]
 subject = "Você faz parte da história da Maya"
 content_path = "./supabase/templates/invite.html"

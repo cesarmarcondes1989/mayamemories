@@ -22,6 +22,7 @@ Tempo estimado: 30–40 min. Faça primeiro em um projeto de **desenvolvimento**
    - Redirect URLs: `https://seu-dominio.com.br/**` (e a URL de preview da Vercel, se quiser testar previews).
 5. **Authentication → Emails → Templates** — *obrigatório*. Cole o HTML de:
    - `supabase/templates/magic_link.html` em **Magic Link** (assunto: “Seu link de acesso ao Guardei pra você”)
+   - `supabase/templates/confirm_signup.html` em **Confirm signup** (assunto: “Confirme seu e-mail no Guardei pra você”)
    - `supabase/templates/invite.html` em **Invite user** (assunto: “Você faz parte desta história ♡”)
    - `supabase/templates/email_change.html` em **Change Email Address** (assunto: “Confirme seu e-mail”)
 
