@@ -101,8 +101,12 @@ export function Stat({ label, value, hint, href }: { label: string; value: React
   );
   const cls = "block rounded-[var(--radius-card)] border border-line bg-paper p-5 shadow-[var(--shadow-soft)]";
   return href ? (
-    <a href={href} className={cn(cls, "transition-colors hover:border-rose-deep/40")}>
+    <a
+      href={href}
+      className={cn(cls, "group relative transition-all hover:-translate-y-0.5 hover:border-rose-deep/50 hover:shadow-md focus-visible:ring-2 focus-visible:ring-rose-deep/40 focus-visible:outline-none")}
+    >
       {inner}
+      <span aria-hidden="true" className="absolute top-4 right-5 text-taupe transition-transform group-hover:translate-x-0.5 group-hover:text-rose-deep">→</span>
     </a>
   ) : (
     <div className={cls}>{inner}</div>

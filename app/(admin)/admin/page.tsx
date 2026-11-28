@@ -67,14 +67,14 @@ export default async function AdminDashboard({ searchParams }: { searchParams: P
         <Stat label="Pessoas" value={s.people} hint={`${s.active_people} com conta ativa`} href="/admin/pessoas" />
         <Stat label="Convites pendentes" value={s.pending_invitations} href="/admin/convites" />
         <Stat label="Visitas confirmadas" value={s.confirmed_visits} href="/admin/visitas" />
-        <Stat label="Fotos e vídeos" value={s.photos_videos} />
-        <Stat label="Cartas futuras" value={s.future_letters} hint="Ainda lacradas" />
+        <Stat label="Fotos e vídeos" value={s.photos_videos} href="/admin/memorias?status=all&tipo=midia" />
+        <Stat label="Cartas futuras" value={s.future_letters} hint="Ainda lacradas" href="/admin/memorias?status=all&tipo=carta" />
         <Stat label="Cápsulas abertas" value={s.open_capsules} href="/admin/capsulas" />
-        <Stat label="Armazenamento" value={formatBytes(s.storage_bytes)} />
+        <Stat label="Armazenamento" value={formatBytes(s.storage_bytes)} hint="Ver e baixar tudo" href="/admin/exportacao" />
       </div>
       {(s.failed_uploads > 0 || s.pending_deletions > 0) && (
         <div className="mt-4 grid gap-3 md:grid-cols-2">
-          {s.failed_uploads > 0 && <Stat label="Uploads com erro" value={s.failed_uploads} hint="Arquivos reprovados na verificação" />}
+          {s.failed_uploads > 0 && <Stat label="Uploads com erro" value={s.failed_uploads} hint="Arquivos reprovados na verificação" href="/admin/memorias?status=uploading" />}
           {s.pending_deletions > 0 && <Stat label="Pedidos de exclusão" value={s.pending_deletions} href="/admin/aprovacao?filtro=exclusoes" />}
         </div>
       )}

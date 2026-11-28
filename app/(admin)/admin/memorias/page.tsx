@@ -15,7 +15,14 @@ export const metadata: Metadata = { title: "Memórias" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-type SP = { status?: string; album?: string; dia?: string };
+type SP = { status?: string; album?: string; dia?: string; tipo?: string };
+
+const TYPES: Record<string, { label: string; types: string[] }> = {
+  midia: { label: "Fotos e vídeos", types: ["photo", "video", "album", "mixed", "drawing"] },
+  carta: { label: "Cartas", types: ["letter"] },
+  audio: { label: "Áudios", types: ["audio"] },
+  recado: { label: "Recados", types: ["text"] },
+};
 
 export default async function AdminMemoriesPage({ searchParams }: { searchParams: Promise<SP> }) {
   const V = (await requireAdmin()).vault.id;
@@ -23,9 +30,11 @@ export default async function AdminMemoriesPage({ searchParams }: { searchParams
   const status = sp.status ?? "approved";
   const album = sp.album === "none" || (sp.album && UUID.test(sp.album)) ? sp.album : undefined;
   const dia = sp.dia && DAY.test(sp.dia) ? sp.dia : undefined;
+  const tipo = sp.tipo && sp.tipo in TYPES ? sp.tipo : undefined;
   const supabase = await createClient();
   let q = supabase.from("memories").select(MEMORY_SELECT).eq("vault_id", V).order("created_at", { ascending: false }).limit(300);
   if (status !== "all" && status in MODERATION_LABELS) q = q.eq("moderation_status", status);
+  if (tipo) q = q.in("memory_type", TYPES[tipo].types);
   if (album === "none") q = q.is("event_id", null);
   else if (album) q = q.eq("event_id", album);
   if (dia) q = q.gte("created_at", `${dia}T00:00:00-03:00`).lt("created_at", `${dia}T23:59:59.999-03:00`);
@@ -45,7 +54,7 @@ export default async function AdminMemoriesPage({ searchParams }: { searchParams
   const tabs = ["approved", "pending_review", "changes_requested", "hidden", "rejected", "uploading", "removed", "all"];
   const href = (over: Partial<SP>) => {
     const p = new URLSearchParams();
-    const next = { status, album, dia, ...over };
+    const next = { status, album, dia, tipo, ...over };
     for (const [k, v] of Object.entries(next)) if (v) p.set(k, v);
     return `/admin/memorias?${p}`;
   };
@@ -59,6 +68,13 @@ export default async function AdminMemoriesPage({ searchParams }: { searchParams
           <Link key={t} href={href({ status: t })} className={chip(t === status)}>
             {t === "all" ? "Todas" : MODERATION_LABELS[t].label}
           </Link>
+        ))}
+      </nav>
+      <nav className="mb-3 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-semibold">Tipo:</span>
+        <Link href={href({ tipo: undefined })} className={chip(!tipo)}>Todos</Link>
+        {Object.entries(TYPES).map(([k, t]) => (
+          <Link key={k} href={href({ tipo: k })} className={chip(tipo === k)}>{t.label}</Link>
         ))}
       </nav>
       <nav className="mb-3 flex flex-wrap items-center gap-2">
