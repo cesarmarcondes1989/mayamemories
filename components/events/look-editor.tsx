@@ -151,7 +151,7 @@ export function LookEditor({ initial, photos, action, uploadedCover = null }: { 
 
         <section className="space-y-2">
           <span className={label}>O que os convidados podem enviar</span>
-          {([["allowPhoto", "📸 Fotos"], ["allowVideo", "🎥 Vídeos"], ["allowAudio", "🎙️ Áudios"], ["allowLetter", "💌 Cartas e recados"]] as const).map(([k, l]) => (
+          {([["allowPhoto", "📸 Fotos"], ["allowVideo", "🎥 Vídeos"], ["allowAudio", "🎙️ Áudios"], ["allowLetter", "💬 Recadinhos escritos"]] as const).map(([k, l]) => (
             <label key={k} className="flex items-center gap-3 text-[15px]">
               <input type="checkbox" name={k} checked={v[k]} onChange={(e) => set(k, e.target.checked)} className="size-5 accent-[var(--rose-deep)]" />
               {l}

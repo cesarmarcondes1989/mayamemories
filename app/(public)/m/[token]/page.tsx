@@ -36,9 +36,9 @@ function ThemedEventActions({ ev }: { ev: PublicEvent }) {
   const q = `?evento=${ev.event_id}`;
   const words = KIND_WORDS[toLook(ev).kind];
   const buttons = [
-    ev.allow_photo || ev.allow_video ? { href: `/enviar/foto${q}`, label: ev.allow_photo && ev.allow_video ? "📸 Foto ou vídeo" : ev.allow_photo ? "📸 Foto" : "🎥 Vídeo" } : null,
-    ev.allow_audio ? { href: `/enviar/audio${q}`, label: "🎙️ Áudio" } : null,
-    ev.allow_letter ? { href: `/enviar/mensagem${q}`, label: "💌 Carta ou recado" } : null,
+    ev.allow_photo || ev.allow_video ? { href: `/enviar/foto${q}`, label: ev.allow_photo && ev.allow_video ? "📸 Envie sua foto ou vídeo" : ev.allow_photo ? "📸 Envie sua foto" : "🎥 Envie seu vídeo" } : null,
+    ev.allow_audio ? { href: `/enviar/audio${q}`, label: "🎙️ Grave um recado de voz" } : null,
+    ev.allow_letter ? { href: `/enviar/mensagem${q}`, label: "💬 Escreva seu recadinho" } : null,
   ].filter(Boolean) as Array<{ href: string; label: string }>;
   return (
     <div className="space-y-3">
@@ -72,9 +72,9 @@ function EventActions({ eventId, eventName }: { eventId: string; eventName: stri
       <p className="text-xs font-bold tracking-[0.16em] text-taupe uppercase">Você está no</p>
       <h2 className="mt-1 text-5xl text-rose-deep">🎉 {eventName}</h2>
       <div className="mt-5 grid gap-2 sm:grid-cols-3">
-        <ButtonLink href={`/enviar/foto${q}`} size="lg">📸 Foto ou vídeo</ButtonLink>
-        <ButtonLink href={`/enviar/mensagem${q}`} size="lg" variant="secondary">💌 Recado</ButtonLink>
-        <ButtonLink href={`/enviar/audio${q}`} size="lg" variant="secondary">🎙️ Áudio</ButtonLink>
+        <ButtonLink href={`/enviar/foto${q}`} size="lg">📸 Envie sua foto ou vídeo</ButtonLink>
+        <ButtonLink href={`/enviar/mensagem${q}`} size="lg" variant="secondary">💬 Escreva seu recadinho</ButtonLink>
+        <ButtonLink href={`/enviar/audio${q}`} size="lg" variant="secondary">🎙️ Grave um recado de voz</ButtonLink>
       </div>
       <ButtonLink href={`/linha-do-tempo${q}`} variant="ghost" className="mt-3">Ver o álbum da festa →</ButtonLink>
     </Card>
@@ -136,6 +136,8 @@ export default async function NfcEntryPage({
           cover={await coverUrl(ev.vault_id, ev.cover_memory_id, ev.event_id)}
           subtitle={ev.subtitle}
           eyebrow={resolved.greeting_name ? `Oi, ${resolved.greeting_name}!` : null}
+          eventId={ev.event_id}
+          guestName={resolved.greeting_name}
         >
           <ThemedEventActions ev={ev} />
         </EventShell>
@@ -172,7 +174,7 @@ export default async function NfcEntryPage({
     if (ev) {
       const look = toLook(ev);
       return (
-        <EventShell look={look} cover={await coverUrl(ev.vault_id, ev.cover_memory_id, ev.event_id)} subtitle={ev.subtitle} welcome={ev.welcome}>
+        <EventShell look={look} cover={await coverUrl(ev.vault_id, ev.cover_memory_id, ev.event_id)} subtitle={ev.subtitle} welcome={ev.welcome} eventId={ev.event_id}>
           <div className="rounded-3xl bg-paper/90 p-6 shadow-[var(--shadow-soft)]">
             <GuestJoinForm token={token} defaultName={viewer?.displayName || undefined} submitLabel={KIND_WORDS[look.kind].enter} />
           </div>

@@ -37,7 +37,7 @@ export default async function EventAlbumPage({ params }: { params: Promise<{ id:
   const open = ev.status === "open";
 
   return (
-    <EventShell look={look} cover={await coverUrl(ev.vault_id, ev.cover_memory_id, ev.id)} subtitle={ev.subtitle} eyebrow={words.album}>
+    <EventShell look={look} cover={await coverUrl(ev.vault_id, ev.cover_memory_id, ev.id)} subtitle={ev.subtitle} eyebrow={words.album} eventId={ev.id}>
       <div className="flex flex-wrap justify-center gap-2">
         {open && <ButtonLink href={`/enviar/foto${q}`}>📸 Enviar</ButtonLink>}
         {open && ev.allow_letter && <ButtonLink href={`/enviar/mensagem${q}`} variant="secondary">💌 Recado</ButtonLink>}

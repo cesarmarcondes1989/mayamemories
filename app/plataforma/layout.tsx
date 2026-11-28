@@ -17,6 +17,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
     { href: "/plataforma/clientes", label: "Clientes" },
     { href: "/plataforma/analytics", label: "Analytics" },
     { href: "/plataforma/interessados", label: "Interessados", badge: count ?? 0 },
+    { href: "/plataforma/sugestoes", label: "Sugestões" },
     { href: "/plataforma/planos", label: "Planos e preços" },
     { href: "/plataforma/marca", label: "Marca e contato" },
     { href: "/plataforma/demo", label: "Demonstração" },

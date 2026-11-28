@@ -3,18 +3,20 @@
 import { useRef, useState, useTransition } from "react";
 import { removeEventCover, uploadEventCover } from "@/features/events/actions";
 
-/** Reduz a foto para 800 px (JPEG) no aparelho antes de enviar. */
+/** Reduz a foto (até 1600 px, JPEG, abaixo de ~850 KB) no aparelho antes de enviar. */
 async function shrink(file: File): Promise<Blob> {
   const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", 0.85));
-  if (!blob) throw new Error("encode");
-  return blob;
+  for (const q of [0.85, 0.75, 0.65, 0.5]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", q));
+    if (blob && blob.size < 850 * 1024) return blob;
+  }
+  throw new Error("too big");
 }
 
 /** "Foto da festa": aparece pequena e redonda na entrada dos convidados e no topo. */
@@ -49,7 +51,7 @@ export function CoverUpload({ eventId, initialUrl, onChange }: { eventId: string
         {url ? <img src={url} alt="" className="size-full object-cover" /> : <span aria-hidden="true">📷</span>}
       </div>
       <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-sm text-taupe">Aparece pequena e redonda na entrada dos convidados e no topo das telas de enviar.</p>
+        <p className="text-sm text-taupe">Aparece pequena e redonda na entrada dos convidados (tocando, abre inteira — pode ser o convite) e no topo das telas.</p>
         <div className="flex flex-wrap gap-2">
           <button type="button" disabled={pending} onClick={() => input.current?.click()} className="h-10 rounded-full bg-rose-deep px-4 text-sm font-semibold text-white disabled:opacity-60">
             {pending ? "Enviando…" : url ? "Trocar foto" : "Escolher foto"}

@@ -1,4 +1,6 @@
 import { EventBackdrop } from "@/components/events/event-backdrop";
+import { CoverLightbox } from "@/components/events/cover-lightbox";
+import { EventFooter } from "@/components/feedback/event-footer";
 import { EVENT_KINDS, formatEventDate, paletteStyle, type EventLook } from "@/lib/event-theme";
 
 /**
@@ -11,6 +13,8 @@ export function EventShell({
   subtitle,
   welcome,
   eyebrow,
+  eventId,
+  guestName,
   children,
 }: {
   look: EventLook;
@@ -18,6 +22,8 @@ export function EventShell({
   subtitle?: string | null;
   welcome?: string | null;
   eyebrow?: string | null;
+  eventId?: string | null;
+  guestName?: string | null;
   children: React.ReactNode;
 }) {
   const kind = EVENT_KINDS[look.kind];
@@ -26,8 +32,7 @@ export function EventShell({
       <EventBackdrop motif={look.motif} />
       <div className="mx-auto max-w-md text-center">
         {cover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" className="mx-auto mb-4 size-28 rounded-full border-4 border-white object-cover shadow-[var(--shadow-soft)]" />
+          <CoverLightbox src={cover} />
         ) : (
           <p className="text-6xl" aria-hidden="true">{kind.emoji}</p>
         )}
@@ -40,6 +45,7 @@ export function EventShell({
         )}
         {welcome && <p className="mx-auto mt-4 max-w-sm font-hand text-2xl leading-snug text-ink/90">{welcome}</p>}
         <div className="mt-7 text-left">{children}</div>
+        <EventFooter eventId={eventId} defaultName={guestName} />
       </div>
     </div>
   );
