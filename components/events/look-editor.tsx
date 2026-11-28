@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { FramedPhoto } from "@/components/events/framed-photo";
 import { EventBackdrop } from "@/components/events/event-backdrop";
+import { CoverUpload } from "@/components/events/cover-upload";
 import { EVENT_KINDS, GUEST_EVENT_KINDS, FRAMES, MOTIFS, PALETTES, paletteStyle, type EventKind, type EventLook, type FrameKey, type MotifKey, type PaletteKey } from "@/lib/event-theme";
 import { cn } from "@/components/ui/cn";
 
@@ -31,8 +32,9 @@ const input = "h-12 w-full rounded-2xl border border-line bg-paper px-4 text-[15
 const label = "mb-1.5 block text-sm font-semibold";
 
 /** Formulário do anfitrião com a prévia da moldura e das cores mudando na hora. */
-export function LookEditor({ initial, photos, action }: { initial: EditorInitial; photos: Photo[]; action: (fd: FormData) => void }) {
+export function LookEditor({ initial, photos, action, uploadedCover = null }: { initial: EditorInitial; photos: Photo[]; action: (fd: FormData) => void; uploadedCover?: string | null }) {
   const [v, setV] = useState(initial);
+  const [avatar, setAvatar] = useState<string | null>(uploadedCover);
   const set = <K extends keyof EditorInitial>(k: K, value: EditorInitial[K]) => setV((p) => ({ ...p, [k]: value }));
   const look: EventLook = useMemo(
     () => ({ kind: v.kind, name: v.name || "Nome do evento", palette: v.palette, motif: v.motif, frame: v.frame, frameText: v.frameText, date: v.date || null }),
@@ -122,7 +124,12 @@ export function LookEditor({ initial, photos, action }: { initial: EditorInitial
         </section>
 
         <section>
-          <span className={label}>Foto de capa <span className="font-normal text-taupe">(aparece para quem escanear o QR)</span></span>
+          <span className={label}>Foto da festa</span>
+          <CoverUpload eventId={v.eventId} initialUrl={uploadedCover} onChange={setAvatar} />
+        </section>
+
+        <section>
+          <span className={label}>Ou escolha uma foto do álbum <span className="font-normal text-taupe">(usada quando não há foto da festa)</span></span>
           {photos.length === 0 ? (
             <p className="text-sm text-taupe">Assim que chegarem fotos, você escolhe a capa aqui.</p>
           ) : (
@@ -166,6 +173,10 @@ export function LookEditor({ initial, photos, action }: { initial: EditorInitial
         <p className={label}>Prévia</p>
         <div className="relative isolate overflow-hidden rounded-3xl p-4" style={paletteStyle(v.palette)}>
           <EventBackdrop motif={v.motif} />
+          {(avatar || photos.find((p) => p.memoryId === v.cover)) && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatar ?? photos.find((p) => p.memoryId === v.cover)!.url} alt="" className="mx-auto mb-2 size-20 rounded-full border-4 border-white object-cover shadow-[var(--shadow-soft)]" />
+          )}
           <p className="text-center font-display text-4xl text-rose-deep">{v.name || "Nome do evento"}</p>
           <div className="mt-3">
             <FramedPhoto src={sample} look={look} />

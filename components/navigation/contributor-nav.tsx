@@ -11,7 +11,7 @@ const LINKS = [
   { href: "/perfil", label: "Perfil" },
 ];
 
-export function ContributorNav({ isAdmin, vaultTitle, showVaults }: { isAdmin: boolean; vaultTitle?: string | null; showVaults?: boolean }) {
+export function ContributorNav({ isAdmin, vaultTitle, showVaults, avatarUrl }: { isAdmin: boolean; vaultTitle?: string | null; showVaults?: boolean; avatarUrl?: string | null }) {
   const base = showVaults ? [...LINKS, { href: "/baus", label: "Meus baús" }] : LINKS;
   const links = isAdmin ? [...base, { href: "/admin", label: "Administração" }] : base;
   return (
@@ -19,7 +19,12 @@ export function ContributorNav({ isAdmin, vaultTitle, showVaults }: { isAdmin: b
       <header className="sticky top-0 z-20 border-b border-line bg-cream/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <Link href="/inicio" className="flex shrink-0 items-center gap-2" aria-label="Início">
-            <Logo className="size-8" />
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarUrl} alt="" className="size-9 rounded-full border-2 border-white object-cover shadow-[var(--shadow-soft)]" />
+            ) : (
+              <Logo className="size-8" />
+            )}
             <span className="max-w-[46vw] truncate font-display text-2xl text-rose-deep">{vaultTitle ?? "Guardei pra você"}</span>
           </Link>
           {/* Computador: menu completo no topo */}

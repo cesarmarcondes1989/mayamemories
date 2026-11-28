@@ -27,7 +27,7 @@ export function EventShell({
       <div className="mx-auto max-w-md text-center">
         {cover ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={cover} alt="" className="mx-auto mb-5 aspect-[4/5] w-56 rotate-[-2deg] rounded-2xl border-8 border-white object-cover shadow-[var(--shadow-soft)]" />
+          <img src={cover} alt="" className="mx-auto mb-4 size-28 rounded-full border-4 border-white object-cover shadow-[var(--shadow-soft)]" />
         ) : (
           <p className="text-6xl" aria-hidden="true">{kind.emoji}</p>
         )}

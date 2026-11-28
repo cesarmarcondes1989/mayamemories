@@ -4,7 +4,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/permissions/viewer";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError, type ActionResult } from "@/lib/errors";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { signatureMatchesDeclared } from "@/lib/storage/signature";
+import { signMediaPaths } from "@/lib/storage/media";
 import { EVENT_KINDS, FRAMES, MOTIFS, PALETTES, isKey } from "@/lib/event-theme";
 
 // Eventos do baú ("1 ano", "Chá bar"…). O banco confere o admin de novo.
@@ -142,4 +145,51 @@ export async function updateEventLook(formData: FormData) {
   revalidatePath("/admin/eventos");
   revalidatePath(`/festa/${id}`);
   back("salvo=1");
+}
+
+/**
+ * Foto da festa enviada pelo anfitrião (já reduzida no aparelho). Fica no
+ * bucket privado e aparece pequena na entrada dos convidados e no topo.
+ */
+export async function uploadEventCover(eventIdValue: string, formData: FormData): Promise<ActionResult<{ url: string }>> {
+  const viewer = await requireAdmin();
+  if (!UUID.test(eventIdValue)) return { ok: false, error: "Evento inválido." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || !file.size) return { ok: false, error: "Escolha uma foto." };
+  if (file.size > 900 * 1024) return { ok: false, error: "A foto ficou grande demais. Tente outra." };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!signatureMatchesDeclared(bytes.slice(0, 64), "image/jpeg")) return { ok: false, error: "Use uma foto (JPG)." };
+
+  const supabase = await createClient();
+  const { data: ev } = await supabase.from("vault_events").select("id, cover_path").eq("id", eventIdValue).eq("vault_id", viewer.vault.id).maybeSingle();
+  if (!ev) return { ok: false, error: "Evento não encontrado." };
+  const admin = createAdminClient();
+  const path = `${viewer.vault.id}/eventos/${ev.id}/capa-${Date.now()}.jpg`;
+  const { error: upError } = await admin.storage.from("memories").upload(path, bytes, { contentType: "image/jpeg", upsert: false });
+  if (upError) return { ok: false, error: friendlyError(upError) };
+  const { error } = await supabase.from("vault_events").update({ cover_path: path }).eq("id", ev.id).eq("vault_id", viewer.vault.id);
+  if (error) {
+    await admin.storage.from("memories").remove([path]);
+    return { ok: false, error: /column/i.test(error.message) ? "Aplique a migração 026 no Supabase para usar a foto da festa." : friendlyError(error) };
+  }
+  const old = (ev as { cover_path?: string | null }).cover_path;
+  if (old) await admin.storage.from("memories").remove([old]);
+  revalidatePath(`/admin/eventos/${ev.id}`);
+  revalidatePath(`/festa/${ev.id}`);
+  const urls = await signMediaPaths(admin, [path]);
+  return { ok: true, data: { url: urls[path] ?? "" } };
+}
+
+export async function removeEventCover(eventIdValue: string): Promise<ActionResult> {
+  const viewer = await requireAdmin();
+  if (!UUID.test(eventIdValue)) return { ok: false, error: "Evento inválido." };
+  const supabase = await createClient();
+  const { data: ev } = await supabase.from("vault_events").select("id, cover_path").eq("id", eventIdValue).eq("vault_id", viewer.vault.id).maybeSingle();
+  const old = (ev as { cover_path?: string | null } | null)?.cover_path;
+  if (!ev || !old) return { ok: true, data: undefined };
+  const { error } = await supabase.from("vault_events").update({ cover_path: null }).eq("id", ev.id).eq("vault_id", viewer.vault.id);
+  if (error) return { ok: false, error: friendlyError(error) };
+  await createAdminClient().storage.from("memories").remove([old]);
+  revalidatePath(`/admin/eventos/${ev.id}`);
+  return { ok: true, data: undefined };
 }

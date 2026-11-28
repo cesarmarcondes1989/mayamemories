@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/permissions/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { EVENT_PAGE_SELECT, toLook, type EventPage } from "@/features/events/look";
+import { EVENT_PAGE_SELECT, coverUrl, toLook, type EventPage } from "@/features/events/look";
 import { updateEventLook } from "@/features/events/actions";
 import { attachMediaUrls, type MemoryRow } from "@/features/memories/queries";
 import { LookEditor } from "@/components/events/look-editor";
@@ -34,6 +34,8 @@ export default async function EventLookPage({ params, searchParams }: { params: 
     .order("created_at", { ascending: false })
     .limit(40);
   const signed = await attachMediaUrls((photos ?? []) as unknown as MemoryRow[], { firstOnly: true });
+  // Só a foto que o anfitrião subiu (sem cair na do álbum)
+  const uploadedCover = await coverUrl(viewer.vault.id, null, ev.id);
   const choices = signed.flatMap((m) => {
     const a = m.media_assets.find((x) => x.media_type === "image" && x.url);
     return a ? [{ memoryId: m.id, url: a.url! }] : [];
@@ -54,7 +56,7 @@ export default async function EventLookPage({ params, searchParams }: { params: 
       {sp.novo && <div className="mb-4"><Alert tone="success" title="Pronto! Seu evento e o QR já existem.">Personalize abaixo e imprima o QR em Eventos.</Alert></div>}
       {sp.salvo && <div className="mb-4"><Alert tone="success">Personalização salva.</Alert></div>}
       {sp.erro && <div className="mb-4"><Alert tone="error">{sp.erro}</Alert></div>}
-      <LookEditor
+      <LookEditor uploadedCover={uploadedCover}
         action={updateEventLook}
         photos={choices}
         initial={{

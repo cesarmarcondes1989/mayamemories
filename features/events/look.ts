@@ -60,9 +60,18 @@ export async function getEventPage(eventId: string): Promise<EventPage | null> {
  * Endereço (assinado, 1 h) da foto de capa. Usa o service role porque a página
  * do QR é vista antes de a pessoa entrar; quem chama já validou o evento.
  */
-export async function coverUrl(vaultId: string, coverMemoryId: string | null): Promise<string | null> {
-  if (!coverMemoryId) return null;
+export async function coverUrl(vaultId: string, coverMemoryId: string | null, eventId?: string | null): Promise<string | null> {
   const admin = createAdminClient();
+  // Foto que o anfitrião subiu tem prioridade (ignora banco sem a migração 026)
+  if (eventId) {
+    const { data: ev } = await admin.from("vault_events").select("cover_path").eq("id", eventId).eq("vault_id", vaultId).maybeSingle();
+    const path = (ev as { cover_path?: string | null } | null)?.cover_path;
+    if (path) {
+      const urls = await signMediaPaths(admin, [path]);
+      if (urls[path]) return urls[path];
+    }
+  }
+  if (!coverMemoryId) return null;
   const { data } = await admin
     .from("media_assets")
     .select("storage_path")
@@ -86,3 +95,19 @@ export const KIND_WORDS: Record<EventKind, { enter: string; album: string; place
   other: { enter: "Entrar ♡", album: "Álbum", place: "aqui" },
   album: { enter: "Abrir o álbum", album: "Álbum", place: "aqui" },
 };
+
+/** Capa do baú de festa (primeiro evento aberto), para o topo das telas. */
+export async function vaultEventCover(vaultId: string): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data: ev } = await admin
+    .from("vault_events")
+    .select("id, cover_memory_id")
+    .eq("vault_id", vaultId)
+    .neq("status", "archived")
+    .neq("kind", "album")
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+  if (!ev) return null;
+  return coverUrl(vaultId, ev.cover_memory_id, ev.id);
+}

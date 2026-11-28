@@ -133,7 +133,7 @@ export default async function NfcEntryPage({
       return (
         <EventShell
           look={look}
-          cover={await coverUrl(ev.vault_id, ev.cover_memory_id)}
+          cover={await coverUrl(ev.vault_id, ev.cover_memory_id, ev.event_id)}
           subtitle={ev.subtitle}
           eyebrow={resolved.greeting_name ? `Oi, ${resolved.greeting_name}!` : null}
         >
@@ -172,7 +172,7 @@ export default async function NfcEntryPage({
     if (ev) {
       const look = toLook(ev);
       return (
-        <EventShell look={look} cover={await coverUrl(ev.vault_id, ev.cover_memory_id)} subtitle={ev.subtitle} welcome={ev.welcome}>
+        <EventShell look={look} cover={await coverUrl(ev.vault_id, ev.cover_memory_id, ev.event_id)} subtitle={ev.subtitle} welcome={ev.welcome}>
           <div className="rounded-3xl bg-paper/90 p-6 shadow-[var(--shadow-soft)]">
             <GuestJoinForm token={token} defaultName={viewer?.displayName || undefined} submitLabel={KIND_WORDS[look.kind].enter} />
           </div>
