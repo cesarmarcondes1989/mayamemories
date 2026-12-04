@@ -21,6 +21,12 @@ const BUCKET = "memories";
 export type UploadTicket = { assetId: string; path: string; token: string; signedUrl: string; fileIndex: number };
 export type DraftResult = { memoryId: string; uploads: UploadTicket[]; submitted: boolean };
 
+/** Conta do baú num plano ilimitado? (sem a migração 028, responde não) */
+async function isUnlimited(supabase: Awaited<ReturnType<typeof createClient>>, vaultId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("vault_unlimited", { p_vault: vaultId });
+  return !error && data === true;
+}
+
 async function contributorOrError() {
   const viewer = await getViewer();
   if (!viewer?.canContribute || !viewer.profileId || !viewer.vault) {
@@ -80,8 +86,8 @@ export async function createMemoryDraft(raw: CreateMemoryInput): Promise<ActionR
 
   const supabase = await createClient();
 
-  // Cota por participante
-  if (files.length) {
+  // Cota por participante (plano ilimitado não tem)
+  if (files.length && !(await isUnlimited(supabase, viewer.vault!.id))) {
     const { data: used } = await supabase
       .from("media_assets")
       .select("size_bytes, memories!inner(created_by_profile_id)")
@@ -228,7 +234,8 @@ export async function finalizeAsset(assetId: string): Promise<ActionResult<{ sta
   const limit = settings.limits[asset.media_type as MediaKind];
   if (!size || size > limit.max_bytes) return fail("O arquivo excede o tamanho permitido.");
   // Cota com o tamanho REAL (o rascunho só conhecia o tamanho declarado pelo navegador)
-  const { data: used } = await admin
+  const unlimited = await isUnlimited(supabase, viewer.vault!.id);
+  const { data: used } = unlimited ? { data: [] } : await admin
     .from("media_assets")
     .select("size_bytes")
     .eq("vault_id", viewer.vault!.id)
@@ -236,7 +243,7 @@ export async function finalizeAsset(assetId: string): Promise<ActionResult<{ sta
     .eq("processing_status", "ready")
     .neq("id", asset.id);
   const total = (used ?? []).reduce((acc, r) => acc + (r.size_bytes ?? 0), 0) + size;
-  if (total > settings.limits.max_bytes_per_person) return fail("Você atingiu o espaço disponível para envios.");
+  if (!unlimited && total > settings.limits.max_bytes_per_person) return fail("Você atingiu o espaço disponível para envios.");
 
   const { data: signed } = await admin.storage.from(BUCKET).createSignedUrl(asset.storage_path, 60);
   if (!signed) return { ok: false, error: "Não foi possível verificar o arquivo agora." };

@@ -37,7 +37,7 @@ select tests.expect_error($$ select public.platform_analytics(30) $$, 'analytics
 reset role;
 select tests.login_mfa('00000000-0000-0000-0000-0000000000a6');
 select tests.expect_count($$ select * from public.plans where price_monthly_cents = 7 $$, 0, 'platform admin without MFA cannot edit plans');
-select tests.expect_count($$ select * from public.plans $$, 5, 'platform admin sees inactive plans');
+select tests.expect_count($$ select * from public.plans $$, 6, 'platform admin sees inactive plans (inclui o Ilimitado)');
 select tests.expect_count($$ select * from public.leads where phone = '11988887777' and plan_key is null $$, 1, 'phone normalized');
 update public.plans set price_monthly_cents = 2990 where key = 'ninho';
 select tests.expect_count($$ select * from public.plans where price_monthly_cents = 2990 $$, 1, 'platform admin edits plans');

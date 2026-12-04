@@ -20,6 +20,8 @@ export type ImportContext = {
   planUsedBytes: number;
   planName: string | null;
   maxFilesPerMemory: number;
+  /** Plano ilimitado: sem cota de espaço */
+  unlimited: boolean;
 };
 
 export async function importContext(): Promise<ImportContext> {
@@ -58,11 +60,14 @@ export async function importContext(): Promise<ImportContext> {
       planUsedBytes = (sizes ?? []).reduce((a, r) => a + (r.size_bytes ?? 0), 0);
     }
   }
+  const { data: unlimitedData, error: unlimitedError } = await supabase.rpc("vault_unlimited", { p_vault: viewer.vault.id });
+  const unlimited = !unlimitedError && unlimitedData === true;
   return {
+    unlimited,
     existing,
     usedBytes,
-    quotaBytes: settings.limits.max_bytes_per_person,
-    planBytes,
+    quotaBytes: unlimited ? Number.MAX_SAFE_INTEGER : settings.limits.max_bytes_per_person,
+    planBytes: unlimited ? null : planBytes,
     planUsedBytes,
     planName,
     maxFilesPerMemory: settings.limits.max_files_per_memory,

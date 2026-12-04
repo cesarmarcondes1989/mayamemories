@@ -283,7 +283,7 @@ export function BatchImport({ ctx, albums }: { ctx: ImportContext; albums: Album
             value={formatBytes(needBytes)}
             hint={optimize ? `de ${formatBytes(chosen.reduce((a, i) => a + i.file.size, 0))} originais` : `${formatBytes(totalBytes)} no total escolhido`}
           />
-          <Big label="Espaço livre" value={free === Infinity ? "—" : formatBytes(free)} hint={fits ? "cabe ✓" : "não cabe tudo"} tone={fits ? "ok" : "bad"} />
+          <Big label="Espaço livre" value={ctx.unlimited ? "Ilimitado" : free === Infinity ? "—" : formatBytes(free)} hint={fits ? "cabe ✓" : "não cabe tudo"} tone={fits ? "ok" : "bad"} />
         </div>
 
         {dates.length > 0 && (
@@ -446,6 +446,9 @@ function Big({ label, value, hint, tone }: { label: string; value: string; hint?
 }
 
 function SpaceLine({ ctx }: { ctx: ImportContext }) {
+  if (ctx.unlimited) {
+    return <p className="rounded-2xl bg-cream p-4 text-sm">Plano <strong>Ilimitado</strong>: sem limite de espaço ♾️ ({formatBytes(ctx.usedBytes)} usados por você neste baú).</p>;
+  }
   const pct = ctx.quotaBytes ? (ctx.usedBytes / ctx.quotaBytes) * 100 : 0;
   return (
     <div className="space-y-2 rounded-2xl bg-cream p-4 text-sm">
