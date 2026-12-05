@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PageHeader, EmptyState } from "@/components/ui/misc";
 import { CreateVaultForm } from "@/components/vaults/create-vault-form";
+import { SetPasswordForm } from "@/components/auth/password-forms";
 
 export const metadata: Metadata = { title: "Meus baús" };
 
@@ -83,6 +84,13 @@ export default async function VaultsPage() {
           <h2 className="text-3xl">Quer um baú novo?</h2>
           <p className="mt-1 text-sm text-taupe">A criação de baús está fechada no momento. Fale com a gente que liberamos para você.</p>
           <Link href="/#quero" className="mt-4 inline-flex h-11 items-center rounded-full bg-rose-deep px-5 font-semibold text-white">Falar com a gente</Link>
+        </Card>
+      )}
+      {viewer.isPlatformAdmin && (
+        <Card className="p-6">
+          <h2 className="mb-1 text-2xl">🔑 Senha de acesso</h2>
+          <p className="mb-4 text-sm text-taupe">Com senha + app autenticador você entra na plataforma pelo iPhone sem depender do link do e-mail.</p>
+          <SetPasswordForm />
         </Card>
       )}
     </div>

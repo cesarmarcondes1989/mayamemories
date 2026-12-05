@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { formatDateTime } from "@/lib/format";
 import { EmailOptIn } from "@/components/account/email-opt-in";
+import { SetPasswordForm } from "@/components/auth/password-forms";
 
 export const metadata: Metadata = { title: "Perfil" };
 
@@ -51,6 +52,17 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           <SubmitButton variant="secondary">Salvar</SubmitButton>
         </form>
       </Card>
+
+      {viewer.hasRealEmail && (
+        <Card className="p-6">
+          <h2 className="mb-1 text-2xl">🔑 Entrar com senha (opcional)</h2>
+          <p className="mb-4 text-sm text-taupe">
+            Crie uma senha para entrar sem depender do link do e-mail (útil no iPhone). O link e o código continuam funcionando.
+            {viewer.isPlatformAdmin && " Para a área da plataforma, o código do app autenticador continua sendo pedido."}
+          </p>
+          <SetPasswordForm />
+        </Card>
+      )}
 
       <Card className="p-6">
         <h2 className="mb-1 text-2xl">Consentimentos</h2>

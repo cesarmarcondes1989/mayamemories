@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/misc";
 import { EmailLinkForm } from "@/components/auth/email-form";
+import { PasswordLogin } from "@/components/auth/password-forms";
 import { requestLoginLink } from "@/features/auth/actions";
 import { safeNextPath } from "@/lib/validation/schemas";
 
@@ -36,6 +37,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
           </div>
         )}
         <EmailLinkForm action={requestLoginLink} hidden={{ next: target }} />
+        <PasswordLogin next={target} />
       </Card>
       <p className="mt-6 text-center text-sm text-taupe">
         Ainda não tem um baú?{" "}

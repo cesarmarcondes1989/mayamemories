@@ -152,3 +152,47 @@ export async function signOut() {
   await supabase.auth.signOut();
   redirect("/");
 }
+
+export type PasswordState = { status: "idle" | "error" | "ok"; message?: string };
+
+/**
+ * Entrar com e-mail e senha (opcional; quem criou senha no Perfil).
+ * Não depende de e-mail chegar — útil no iPhone, onde apps de e-mail
+ * "gastam" o link antes do toque. Dono da plataforma segue para o 2º fator.
+ */
+export async function loginWithPassword(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
+  const parsed = emailSchema.safeParse(formData.get("email"));
+  const password = String(formData.get("password") ?? "");
+  if (!parsed.success || !password) return { status: "error", message: "Informe e-mail e senha." };
+  const ip = await clientIp();
+  if (!(await allow(`pw:ip:${ip}`, 600, 10)) || !(await allow(`pw:email:${parsed.data}`, 600, 5))) {
+    return { status: "error", message: TOO_MANY };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email: parsed.data, password });
+  if (error) return { status: "error", message: "E-mail ou senha não conferem. Se você ainda não criou senha, entre pelo link ou código." };
+  const next = safeNextPath(String(formData.get("next") ?? ""), "/inicio");
+  const { data: platform } = await supabase.rpc("is_platform_admin");
+  // Dono da plataforma: sempre o 2º fator; depois volta para onde ia
+  if (platform && next.startsWith("/plataforma")) redirect("/verificacao");
+  redirect(next);
+}
+
+/** Criar ou trocar a senha (pessoa já logada). */
+export async function setPassword(_prev: PasswordState, formData: FormData): Promise<PasswordState> {
+  const password = String(formData.get("password") ?? "");
+  const confirm = String(formData.get("confirm") ?? "");
+  if (password.length < 10) return { status: "error", message: "Use pelo menos 10 caracteres." };
+  if (password !== confirm) return { status: "error", message: "As duas senhas não são iguais." };
+  const supabase = await createClient();
+  const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) return { status: "error", message: "Entre de novo para criar a senha." };
+  if (!(await allow(`setpw:${auth.user.id}`, 3600, 5))) return { status: "error", message: TOO_MANY };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    if (/reauthentication|nonce/i.test(error.message)) return { status: "error", message: "Por segurança, saia e entre de novo pelo link ou código, e crie a senha logo em seguida." };
+    if (/weak|pwned|characters/i.test(error.message)) return { status: "error", message: "Essa senha é fraca ou já vazou em outro site. Escolha outra." };
+    return { status: "error", message: friendlyError(error) };
+  }
+  return { status: "ok", message: "Senha salva. Agora você pode entrar com e-mail e senha." };
+}
