@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireAdmin } from "@/lib/permissions/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { AdminNav } from "@/components/navigation/admin-nav";
+import { VaultSwitcher } from "@/components/navigation/vault-switcher";
 import { HelpChat } from "@/components/help/help-chat";
 import { adminSections } from "@/lib/admin-nav";
 import { MobileMenu } from "@/components/navigation/mobile-menu";
@@ -10,7 +11,8 @@ import { Logo } from "@/components/ui/misc";
 export const dynamic = "force-dynamic";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const { vault } = await requireAdmin();
+  const viewer = await requireAdmin();
+  const { vault } = viewer;
   const V = vault.id;
   const vaultTitle = vault.title;
   const supabase = await createClient();
@@ -38,11 +40,13 @@ export default async function AdminLayout({ children }: { children: React.ReactN
                 </Link>
               }
             >
+              <div className="mb-3"><VaultSwitcher current={vault.id} vaults={viewer.vaults} /></div>
               <AdminNav sections={sections} large />
             </MobileMenu>
           </div>
         </div>
         <div className="hidden px-3 pb-6 lg:block">
+          <div className="mb-3"><VaultSwitcher current={vault.id} vaults={viewer.vaults} /></div>
           <AdminNav sections={sections} />
           <Link href="/inicio" className="mt-6 block px-3 text-sm text-taupe hover:text-ink">
             ← Visão do contribuinte

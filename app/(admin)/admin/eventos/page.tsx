@@ -27,7 +27,9 @@ const STATUS = {
 } as const;
 
 export default async function EventsPage({ searchParams }: { searchParams: Promise<{ erro?: string; criado?: string; salvo?: string; token?: string }> }) {
-  const V = (await requireAdmin()).vault.id;
+  const viewer = await requireAdmin();
+  const V = viewer.vault.id;
+  const otherVaults = viewer.vaults.filter((v) => v.vault_id !== V);
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: events, error }, { data: tokens }, { data: guests }, { data: memories }] = await Promise.all([
@@ -179,6 +181,19 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           )}
         </div>
       </div>
+      {otherVaults.length > 0 && (
+        <Card className="mt-8 p-5">
+          <h2 className="text-2xl">Suas outras festas e baús</h2>
+          <p className="mt-1 text-sm text-taupe">Cada um tem as próprias festas e o próprio QR. Toque para abrir.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            {otherVaults.map((v) => (
+              <Link key={v.vault_id} href={`/baus/${v.vault_id}?para=${v.roles.includes("admin") ? "admin" : ""}`} className="rounded-full border border-rose/60 bg-paper px-4 py-2 text-sm font-semibold text-rose-deep">
+                {v.kind === "event" ? "🎉" : "🧸"} {v.title}
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
     </>
   );
 }
