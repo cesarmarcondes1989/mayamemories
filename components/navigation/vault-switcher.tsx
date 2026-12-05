@@ -17,13 +17,14 @@ export function VaultSwitcher({ current, vaults }: { current: string; vaults: Va
       <ul className="border-t border-line p-1">
         {others.map((v) => (
           <li key={v.vault_id}>
-            <Link
+            {/* <a> e não <Link>: recarrega a página e aplica as cores do outro baú */}
+            <a
               href={`/baus/${v.vault_id}?para=${v.roles.includes("admin") ? "admin" : ""}`}
               className="block truncate rounded-xl px-3 py-2 text-sm hover:bg-cream"
             >
               {v.kind === "event" ? "🎉" : "🧸"} {v.title}
               {!v.roles.includes("admin") && <span className="text-xs text-taupe"> · participante</span>}
-            </Link>
+            </a>
           </li>
         ))}
         <li>

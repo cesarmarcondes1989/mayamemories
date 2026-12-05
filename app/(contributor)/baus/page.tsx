@@ -56,13 +56,13 @@ export default async function VaultsPage() {
                     {current && <Badge tone="ok">Em uso</Badge>}
                   </div>
                   <div className="mt-4 flex flex-wrap gap-2">
-                    <Link href={`/baus/${v.vault_id}`} className="inline-flex h-10 items-center rounded-full bg-rose-deep px-4 text-sm font-semibold text-white">
+                    <a href={`/baus/${v.vault_id}`} className="inline-flex h-10 items-center rounded-full bg-rose-deep px-4 text-sm font-semibold text-white">
                       Abrir
-                    </Link>
+                    </a>
                     {v.roles.includes("admin") && (
-                      <Link href={`/baus/${v.vault_id}?para=admin`} className="inline-flex h-10 items-center rounded-full border border-rose/70 bg-paper px-4 text-sm font-semibold text-rose-deep">
+                      <a href={`/baus/${v.vault_id}?para=admin`} className="inline-flex h-10 items-center rounded-full border border-rose/70 bg-paper px-4 text-sm font-semibold text-rose-deep">
                         Administrar
-                      </Link>
+                      </a>
                     )}
                   </div>
                 </Card>

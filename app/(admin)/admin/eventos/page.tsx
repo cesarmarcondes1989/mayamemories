@@ -211,9 +211,9 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
               const href = `/baus/${v.vault_id}?para=${v.roles.includes("admin") ? "admin" : ""}`;
               return (
                 <li key={v.vault_id} className="rounded-2xl bg-cream p-3">
-                  <Link href={href} className="font-semibold text-rose-deep underline-offset-4 hover:underline">
+                  <a href={href} className="font-semibold text-rose-deep underline-offset-4 hover:underline">
                     {v.kind === "event" ? "🎉" : "🧸"} Baú: {v.title}
-                  </Link>
+                  </a>
                   {evs.length > 0 && (
                     <p className="mt-1 text-sm text-taupe">
                       Festas dentro dele: {evs.map((e) => e.name).join(" · ")}

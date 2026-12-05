@@ -7,6 +7,7 @@ import { isSupabaseConfigured } from "@/lib/env";
 import { DemoBanner } from "@/components/demo/demo-banner";
 import { SupportBanner } from "@/components/support/support-banner";
 import { pageTitle } from "@/lib/page-title";
+import { vaultEventPalette } from "@/features/events/look";
 
 // Títulos: letra desenhada à mão. Texto: sans arredondada. Cartas: manuscrita.
 // Arquivos da Google Fonts (licença OFL) hospedados no projeto: o build não
@@ -49,8 +50,10 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Tema do baú em uso (rosa, azul, sálvia…). Sem baú: rosa.
   const viewer = isSupabaseConfigured() ? await getViewer().catch(() => null) : null;
+  // Baú de festa: o site fica nas cores escolhidas para a festa
+  const eventTheme = viewer?.vault?.kind === "event" ? await vaultEventPalette(viewer.vault.id).catch(() => null) : null;
   return (
-    <html lang="pt-BR" data-theme={viewer?.vault?.theme ?? "rosa"} className={`${display.variable} ${body.variable} ${hand.variable}`}>
+    <html lang="pt-BR" data-theme={eventTheme ?? viewer?.vault?.theme ?? "rosa"} className={`${display.variable} ${body.variable} ${hand.variable}`}>
       <body className="text-ink antialiased">
         <HashSessionHandler />
         {viewer?.support && <SupportBanner expiresAt={viewer.support.expiresAt} reason={viewer.support.reason} />}

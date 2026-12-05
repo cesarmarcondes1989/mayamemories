@@ -111,3 +111,18 @@ export async function vaultEventCover(vaultId: string): Promise<string | null> {
   if (!ev) return null;
   return coverUrl(vaultId, ev.cover_memory_id, ev.id);
 }
+
+/** Cor do site num baú de festa: a paleta escolhida para a festa principal. */
+export async function vaultEventPalette(vaultId: string): Promise<string | null> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("vault_events")
+    .select("palette")
+    .eq("vault_id", vaultId)
+    .neq("kind", "album")
+    .order("created_at")
+    .limit(1)
+    .maybeSingle();
+  const palette = (data as { palette?: string } | null)?.palette;
+  return palette && isKey(PALETTES, palette) ? palette : null;
+}
