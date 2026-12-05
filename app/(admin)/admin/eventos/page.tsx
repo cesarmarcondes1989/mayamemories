@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireAdmin } from "@/lib/permissions/viewer";
 import { createClient } from "@/lib/supabase/server";
-import { createEvent, createTableToken, setEventStatus, updateEvent } from "@/features/events/actions";
+import { createEvent, createTableToken, setEventStatus, splitEventToVault, updateEvent } from "@/features/events/actions";
 import { CopyButton } from "@/components/admin/copy-button";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { TokenQr } from "@/components/tokens/token-qr";
 
 export const metadata: Metadata = { title: "Festas e álbuns" };
 
-type EventRow = { id: string; name: string; event_date: string | null; description: string | null; status: "open" | "closed" | "archived" };
+type EventRow = { id: string; name: string; event_date: string | null; description: string | null; status: "open" | "closed" | "archived"; created_at: string };
 type TokenRow = { id: string; public_id: string; label: string | null; status: string; event_id: string; person_id: string | null };
 
 const STATUS = {
@@ -30,6 +30,10 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const viewer = await requireAdmin();
   const V = viewer.vault.id;
   const otherVaults = viewer.vaults.filter((v) => v.vault_id !== V);
+  // Só o dono da conta separa festas em baús próprios
+  const { data: ownAccount } = await (await createClient())
+    .from("accounts").select("id").eq("id", (viewer.vault as unknown as { account_id: string }).account_id).eq("owner_profile_id", viewer.profileId ?? "").maybeSingle();
+  const isOwner = Boolean(ownAccount) && !viewer.support;
   // Festas de dentro dos outros baús (senão ficam invisíveis daqui)
   const supabaseOthers = await createClient();
   const { data: otherEvents } = otherVaults.length
@@ -38,7 +42,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: events, error }, { data: tokens }, { data: guests }, { data: memories }] = await Promise.all([
-    supabase.from("vault_events").select("id, name, event_date, description, status").eq("vault_id", V).order("event_date", { ascending: false, nullsFirst: true }),
+    supabase.from("vault_events").select("id, name, event_date, description, status, created_at").eq("vault_id", V).order("event_date", { ascending: false, nullsFirst: true }),
     supabase.from("nfc_tokens").select("id, public_id, label, status, event_id, person_id").eq("vault_id", V).not("event_id", "is", null).in("status", ["active", "prepared", "suspended"]),
     supabase.from("people").select("joined_event_id").eq("vault_id", V).not("joined_event_id", "is", null),
     supabase.from("memories").select("event_id").eq("vault_id", V).not("event_id", "is", null).is("deleted_at", null),
@@ -98,8 +102,11 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
           {(events ?? []).length === 0 ? (
             <EmptyState title="Nenhum evento ainda">Crie o primeiro: o chá de bebê, o primeiro aniversário…</EmptyState>
           ) : (
-            ((events ?? []) as EventRow[]).map((e) => {
+            ((events ?? []) as EventRow[]).map((e, _i, all) => {
               const st = STATUS[e.status];
+              // Num baú de festa, a primeira festa é o próprio baú: não dá para separar
+              const original = [...all].sort((a, b) => a.created_at.localeCompare(b.created_at))[0];
+              const canSplit = isOwner && all.length > 1 && !(viewer.vault.kind === "event" && original?.id === e.id);
               const eventTokens = ((tokens ?? []) as TokenRow[]).filter((t) => t.event_id === e.id);
               return (
                 <Card key={e.id} className="p-5">
@@ -162,6 +169,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
                     </form>
                   </div>
 
+                  {canSplit && (
+                    <form action={splitEventToVault} className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-cream px-3 py-2 text-sm">
+                      <input type="hidden" name="eventId" value={e.id} />
+                      <input type="hidden" name="name" value={e.name} />
+                      <span className="flex-1 text-taupe">Quer esta festa separada, como um baú só dela?</span>
+                      <Button size="sm" variant="secondary">Transformar em baú próprio</Button>
+                    </form>
+                  )}
                   <details className="mt-3">
                     <summary className="cursor-pointer text-sm text-taupe">Editar</summary>
                     <form action={updateEvent} className="mt-3 grid gap-3 sm:grid-cols-2">

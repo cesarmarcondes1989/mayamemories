@@ -43,7 +43,9 @@ select tests.login('00000000-0000-0000-0000-0000000024f1');
 select tests.expect_error($$ select public.platform_move_event_to_vault((select v::uuid from tests.kv where k = 'ev'), 'festa-grand-splendor') $$, 'family member cannot move events');
 reset role;
 select tests.login('00000000-0000-0000-0000-0000000024a1');
-select tests.expect_error($$ select public.platform_move_event_to_vault((select v::uuid from tests.kv where k = 'ev'), 'festa-grand-splendor') $$, 'owner without 2FA cannot move');
+-- o dono da conta (admin do baú) pode, mesmo sem 2FA de plataforma; aqui o limite de baús barra
+update public.app_settings set self_service_vaults = true, self_service_vault_limit = 1;
+select tests.expect_error($$ select public.platform_move_event_to_vault((select v::uuid from tests.kv where k = 'ev'), 'festa-grand-splendor') $$, 'owner blocked by the vault limit of the plan');
 reset role;
 select tests.login_mfa('00000000-0000-0000-0000-0000000024a1');
 insert into tests.kv select 'new', public.platform_move_event_to_vault((select v::uuid from tests.kv where k = 'ev'), 'festa-grand-splendor')::text;

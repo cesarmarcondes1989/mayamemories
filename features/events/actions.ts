@@ -193,3 +193,25 @@ export async function removeEventCover(eventIdValue: string): Promise<ActionResu
   revalidatePath(`/admin/eventos/${ev.id}`);
   return { ok: true, data: undefined };
 }
+
+/** Dono da conta: tira uma festa de dentro deste baú e transforma num baú próprio. */
+export async function splitEventToVault(formData: FormData) {
+  await requireAdmin();
+  const id = eventId(formData);
+  const name = String(formData.get("name") ?? "festa");
+  const base =
+    name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "festa";
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("platform_move_event_to_vault", { p_event: id, p_slug: `${base}-${Math.random().toString(36).slice(2, 6)}` });
+  if (error) {
+    fail(
+      /vault limit/i.test(error.message)
+        ? "Seu plano não permite mais um baú. Fale com a gente para liberar."
+        : /only the account owner/i.test(error.message)
+          ? "Só o dono da conta pode separar uma festa."
+          : error,
+    );
+  }
+  revalidatePath("/admin/eventos");
+  redirect(`/baus/${data as string}?para=admin`);
+}
