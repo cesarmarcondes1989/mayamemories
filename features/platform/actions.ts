@@ -86,3 +86,25 @@ export async function deleteCustomer(formData: FormData) {
   revalidatePath("/plataforma/clientes");
   redirect(`/plataforma/clientes?excluido=${paths.length}`);
 }
+
+/** Transforma uma festa de dentro de um baú em um baú próprio (mesma conta). */
+export async function moveEventToVault(formData: FormData) {
+  await requirePlatformAdmin();
+  const account = String(formData.get("account") ?? "");
+  const eventId = String(formData.get("event") ?? "");
+  const name = String(formData.get("name") ?? "festa");
+  if (!UUID.test(account) || !UUID.test(eventId)) redirect("/plataforma/clientes");
+  const base = name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48) || "festa";
+  const slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("platform_move_event_to_vault", { p_event: eventId, p_slug: slug });
+  if (error) redirect(`/plataforma/clientes/${account}?erro=${encodeURIComponent(friendlyError(error))}`);
+  revalidatePath(`/plataforma/clientes/${account}`);
+  redirect(`/plataforma/clientes/${account}?movida=1`);
+}

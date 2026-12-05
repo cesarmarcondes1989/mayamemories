@@ -62,6 +62,10 @@ export async function GET() {
           "015_demo_vault": await probe("vaults", "is_demo"),
           "016_story_texts": await probe("story_selections", "kind"),
           "017_story_films": await probe("story_films", "source"),
+          "031_event_to_vault": await (async () => {
+            const { error } = await admin.rpc("platform_move_event_to_vault", { p_event: "00000000-0000-0000-0000-000000000000", p_slug: "x" });
+            return error?.code !== "PGRST202";
+          })(),
           "029_platform_all_vaults": await (async () => {
             const { error } = await admin.rpc("platform_recent_signups", { p_days: 1 });
             return error?.code !== "PGRST202";

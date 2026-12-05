@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAllPlans } from "@/features/plans/queries";
 import { PLAN_STATUS, getCustomer, type CustomerVault } from "@/features/platform/customers";
-import { deleteCustomer, saveCustomerPlan, setCustomerVaultStatus } from "@/features/platform/actions";
+import { deleteCustomer, moveEventToVault, saveCustomerPlan, setCustomerVaultStatus } from "@/features/platform/actions";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { startSupport } from "@/features/platform/support";
 import { SupportLink } from "@/components/support/support-link";
 import { publicEnv } from "@/lib/env";
@@ -39,13 +40,17 @@ function Activity({ monthly }: { monthly: CustomerVault["monthly"] }) {
   );
 }
 
-export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string; erro?: string; suporte?: string }> }) {
+export default async function CustomerPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ salvo?: string; erro?: string; suporte?: string; movida?: string }> }) {
   const { id } = await params;
   const sp = await searchParams;
   const [c, plans] = await Promise.all([getCustomer(id), getAllPlans()]);
   if (!c?.account) notFound();
   const a = c.account;
   const st = PLAN_STATUS[a.plan_status] ?? PLAN_STATUS.free;
+  // Festas de dentro de cada baú (nomes), para poder transformar em baú próprio
+  const { data: festas } = c.vaults.length
+    ? await createAdminClient().from("vault_events").select("id, name, vault_id, kind").in("vault_id", c.vaults.map((v) => v.id)).neq("kind", "album").order("created_at")
+    : { data: [] };
   const total = (k: keyof CustomerVault) => c.vaults.reduce((acc, v) => acc + Number(v[k] ?? 0), 0);
 
   return (
@@ -57,6 +62,7 @@ export default async function CustomerPage({ params, searchParams }: { params: P
         description={`${a.owner_email ?? "sem e-mail"}${a.owner_last_seen ? ` · visto por último ${formatDateTime(a.owner_last_seen)}` : ""}`}
       />
       {sp.salvo && <Alert tone="success">Salvo.</Alert>}
+      {sp.movida && <Alert tone="success">Pronto: a festa virou um baú próprio, com memórias, convidados e QR. O QR impresso continua funcionando.</Alert>}
       {sp.erro && <Alert tone="error">{sp.erro}</Alert>}
       {sp.suporte && /^[0-9a-f]{64}$/.test(sp.suporte) && <SupportLink url={`${publicEnv.siteUrl()}/suporte/entrar?t=${sp.suporte}`} />}
       {(() => {
@@ -176,6 +182,30 @@ export default async function CustomerPage({ params, searchParams }: { params: P
               {v.status !== "read_only" && <Button size="sm" variant="secondary" name="op" value="read_only">Só leitura</Button>}
               {v.status !== "archived" && <Button size="sm" variant="ghost" name="op" value="archived">Arquivar</Button>}
             </form>
+            {(() => {
+              const inside = (festas ?? []).filter((f) => f.vault_id === v.id);
+              // A primeira festa de um baú de festa é o próprio baú: só faz sentido tirar quando há mais de uma
+              const movable = v.kind === "event" ? inside.slice(1) : inside;
+              return movable.length > 0 ? (
+                <div className="mt-3 border-t border-line pt-3">
+                  <p className="text-sm font-semibold">🎉 Festas dentro deste baú</p>
+                  <ul className="mt-2 space-y-2">
+                    {movable.map((f) => (
+                      <li key={f.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-cream px-3 py-2 text-sm">
+                        <span>{f.name}</span>
+                        <form action={moveEventToVault}>
+                          <input type="hidden" name="account" value={a.id} />
+                          <input type="hidden" name="event" value={f.id} />
+                          <input type="hidden" name="name" value={f.name} />
+                          <Button size="sm" variant="secondary">Transformar em baú próprio</Button>
+                        </form>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-1 text-xs text-taupe">Leva a festa, as memórias, os convidados e o QR (que continua funcionando) para um baú novo do mesmo cliente.</p>
+                </div>
+              ) : null;
+            })()}
             <details className="mt-3 border-t border-line pt-3">
               <summary className="cursor-pointer text-sm font-semibold">🛟 Ver como o cliente (modo suporte, só leitura)</summary>
               <form action={startSupport} className="mt-3 space-y-2">
