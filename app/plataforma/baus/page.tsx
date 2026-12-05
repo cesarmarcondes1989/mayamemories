@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 type VaultRow = {
   vault_id: string; title: string; subject_name: string; kind: string; status: string; is_demo: boolean; created_at: string;
   account_id: string | null; account_name: string | null; owner_name: string | null; owner_email: string | null; plan_key: string | null;
-  people: number; memories: number; events: number; last_activity: string | null;
+  people: number; memories: number; events: number; last_activity: string | null; event_names?: string | null;
 };
 type Signup = {
   profile_id: string; display_name: string; email: string | null; created_at: string; last_seen_at: string | null;
@@ -36,7 +36,7 @@ export default async function AllVaultsPage({ searchParams }: { searchParams: Pr
       <PageHeader eyebrow="Visão completa" title="Todos os baús" description="Cada baú da plataforma, de qualquer conta, e os cadastros dos últimos 60 dias. Só números: o conteúdo das famílias continua privado." />
       {error && <Alert tone="warn">Aplique a migração 029 no Supabase para ver esta página.</Alert>}
       <form className="flex gap-2">
-        <input name="q" defaultValue={q} placeholder="Buscar por nome do baú, e-mail ou nome do cliente" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-[15px]" />
+        <input name="q" defaultValue={q} placeholder="Buscar por baú, festa, e-mail ou nome do cliente" className="h-11 min-w-0 flex-1 rounded-full border border-line bg-paper px-4 text-[15px]" />
         <button className="h-11 rounded-full bg-rose-deep px-5 font-semibold text-white">Buscar</button>
       </form>
 
@@ -71,6 +71,7 @@ export default async function AllVaultsPage({ searchParams }: { searchParams: Pr
                 <p className="text-sm text-taupe">
                   {v.owner_name ?? "sem dono"} · {v.owner_email ?? "—"} · plano {v.plan_key ?? "—"} · criado {formatDateTime(v.created_at)}
                 </p>
+                {v.event_names && <p className="text-sm">🎉 Festas e álbuns dentro: <strong>{v.event_names}</strong></p>}
                 <p className="text-xs text-taupe">{v.people} pessoas · {v.memories} memórias · {v.events} festas/álbuns{v.last_activity ? ` · última memória ${formatDate(v.last_activity)}` : ""}</p>
               </div>
               {v.account_id && (

@@ -20,6 +20,7 @@ reset role;
 select tests.login_mfa('00000000-0000-0000-0000-0000000023a1');
 select tests.expect_count($$ select 1 from public.platform_all_vaults('cliente23') $$, 1, 'finds the customer vault by owner email');
 select tests.expect_count($$ select 1 from public.platform_all_vaults() where title = 'Festa da Ana' and kind = 'event' $$, 1, 'event vaults are listed');
+select tests.expect_count($$ select 1 from public.platform_all_vaults('Festa da Ana') where event_names is null or true $$, 1, 'search by vault title still works');
 select tests.expect_count($$ select 1 from public.platform_recent_signups() where email = 'cliente23@example.com' and owns_vaults = 1 $$, 1, 'signup with vault');
 reset role;
 select 'platform all vaults tests passed' as result;

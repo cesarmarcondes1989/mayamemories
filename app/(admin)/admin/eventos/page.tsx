@@ -30,6 +30,11 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   const viewer = await requireAdmin();
   const V = viewer.vault.id;
   const otherVaults = viewer.vaults.filter((v) => v.vault_id !== V);
+  // Festas de dentro dos outros baús (senão ficam invisíveis daqui)
+  const supabaseOthers = await createClient();
+  const { data: otherEvents } = otherVaults.length
+    ? await supabaseOthers.from("vault_events").select("id, name, vault_id, kind").in("vault_id", otherVaults.map((v) => v.vault_id)).neq("status", "archived").order("created_at")
+    : { data: [] };
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: events, error }, { data: tokens }, { data: guests }, { data: memories }] = await Promise.all([
@@ -184,14 +189,25 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       {otherVaults.length > 0 && (
         <Card className="mt-8 p-5">
           <h2 className="text-2xl">Suas outras festas e baús</h2>
-          <p className="mt-1 text-sm text-taupe">Cada um tem as próprias festas e o próprio QR. Toque para abrir.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {otherVaults.map((v) => (
-              <Link key={v.vault_id} href={`/baus/${v.vault_id}?para=${v.roles.includes("admin") ? "admin" : ""}`} className="rounded-full border border-rose/60 bg-paper px-4 py-2 text-sm font-semibold text-rose-deep">
-                {v.kind === "event" ? "🎉" : "🧸"} {v.title}
-              </Link>
-            ))}
-          </div>
+          <p className="mt-1 text-sm text-taupe">Cada baú tem as próprias festas e o próprio QR. Toque para abrir.</p>
+          <ul className="mt-3 space-y-3">
+            {otherVaults.map((v) => {
+              const evs = (otherEvents ?? []).filter((e) => e.vault_id === v.vault_id && e.kind !== "album");
+              const href = `/baus/${v.vault_id}?para=${v.roles.includes("admin") ? "admin" : ""}`;
+              return (
+                <li key={v.vault_id} className="rounded-2xl bg-cream p-3">
+                  <Link href={href} className="font-semibold text-rose-deep underline-offset-4 hover:underline">
+                    {v.kind === "event" ? "🎉" : "🧸"} Baú: {v.title}
+                  </Link>
+                  {evs.length > 0 && (
+                    <p className="mt-1 text-sm text-taupe">
+                      Festas dentro dele: {evs.map((e) => e.name).join(" · ")}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         </Card>
       )}
     </>
