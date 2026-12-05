@@ -55,7 +55,7 @@ export async function signUp(_prev: SignupState, formData: FormData): Promise<Si
   if (createError) {
     if (/already|registered|exists/i.test(createError.message)) {
       // Já tem conta: manda o link de acesso (sem revelar mais nada)
-      await supabase.auth.signInWithOtp({ email: email.data, options: { shouldCreateUser: false, emailRedirectTo: `${site}/baus` } });
+      await supabase.auth.signInWithOtp({ email: email.data, options: { shouldCreateUser: false, emailRedirectTo: `${site}/baus#novo-bau` } });
       return { status: "exists", message: email.data };
     }
     console.error("[signup] createUser", createError.message);

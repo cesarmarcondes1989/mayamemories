@@ -33,7 +33,10 @@ export function SignupForm({
         <p className="text-5xl">💌</p>
         <h2 className="mt-2 text-4xl">Você já tem conta!</h2>
         <p className="mx-auto mt-2 max-w-sm text-[15px] text-taupe">
-          Enviamos um link de acesso para <strong className="text-ink">{state.message}</strong>. Abra no celular e você entra direto.
+          Enviamos um link de acesso para <strong className="text-ink">{state.message}</strong>.
+        </p>
+        <p className="mx-auto mt-3 max-w-sm rounded-2xl bg-amber-soft px-4 py-3 text-[15px] text-[#7a5b26]">
+          <strong>Seu baú novo ainda não foi criado.</strong> Entre pelo link do e-mail (ou pelo código) e toque em <strong>＋ Novo baú</strong> para criar.
         </p>
       </div>
     );

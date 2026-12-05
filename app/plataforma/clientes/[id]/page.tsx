@@ -59,6 +59,28 @@ export default async function CustomerPage({ params, searchParams }: { params: P
       {sp.salvo && <Alert tone="success">Salvo.</Alert>}
       {sp.erro && <Alert tone="error">{sp.erro}</Alert>}
       {sp.suporte && /^[0-9a-f]{64}$/.test(sp.suporte) && <SupportLink url={`${publicEnv.siteUrl()}/suporte/entrar?t=${sp.suporte}`} />}
+      {(() => {
+        const first = c.vaults.find((v) => v.status !== "archived") ?? c.vaults[0];
+        return first ? (
+          <Card className="border-ink/20 p-5">
+            <h2 className="text-2xl">🛟 Entrar na conta do cliente</h2>
+            <p className="mt-1 text-sm text-taupe">
+              Você entra como {a.owner_name || "o dono"}, vê <strong>todos os baús</strong> dele (use “Trocar de baú” na faixa preta), por 30 minutos e só leitura.
+              A visita fica na auditoria de cada baú, com o motivo.
+            </p>
+            <form action={startSupport} className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <input type="hidden" name="vid" value={first.id} />
+              <input type="hidden" name="acc" value={a.id} />
+              <Input name="reason" required minLength={5} maxLength={500} placeholder="Motivo (ex.: cliente disse que não acha o baú novo)" className="flex-1" />
+              <SubmitButton pendingText="Gerando link…">Gerar link de acesso</SubmitButton>
+            </form>
+          </Card>
+        ) : (
+          <Alert tone="warn" title="Este cliente ainda não tem nenhum baú.">
+            Se ele diz que criou, provavelmente o e-mail já tinha conta e o cadastro só mandou um link de acesso. Peça para ele entrar e tocar em “＋ Novo baú”.
+          </Alert>
+        );
+      })()}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[

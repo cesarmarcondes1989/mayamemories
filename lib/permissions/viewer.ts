@@ -86,7 +86,9 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
   if (supportRow?.state === "expired") return null;
   const support = supportRow?.state === "active" ? { expiresAt: supportRow.expires_at, reason: supportRow.reason } : null;
   const vaults = ((vaultRows ?? []) as VaultSummary[]).filter(() => profile?.status === "active");
-  const wanted = support ? supportRow!.vault_id : store.get(CURRENT_VAULT_COOKIE)?.value;
+  // Modo suporte vale para a conta inteira: respeita o baú escolhido em "Trocar de baú"
+  const chosen = store.get(CURRENT_VAULT_COOKIE)?.value;
+  const wanted = support && !vaults.some((v) => v.vault_id === chosen) ? supportRow!.vault_id : chosen;
   const current = vaults.find((v) => v.vault_id === wanted) ?? vaults[0] ?? null;
 
   let vault: Vault | null = null;

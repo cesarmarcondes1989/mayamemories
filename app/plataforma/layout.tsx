@@ -15,6 +15,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   const { count } = await supabase.from("leads").select("id", { count: "exact", head: true }).eq("status", "new");
   const links = [
     { href: "/plataforma/clientes", label: "Clientes" },
+    { href: "/plataforma/baus", label: "Todos os baús" },
     { href: "/plataforma/analytics", label: "Analytics" },
     { href: "/plataforma/interessados", label: "Interessados", badge: count ?? 0 },
     { href: "/plataforma/sugestoes", label: "Sugestões" },
