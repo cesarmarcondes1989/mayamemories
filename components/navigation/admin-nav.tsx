@@ -9,6 +9,21 @@ export function AdminNav({ sections, large = false }: { sections: NavSection[]; 
   const pathname = usePathname();
   return (
     <nav aria-label="Menu da administração" className="space-y-3">
+      {/* Criar é a ação que mais se procura: sempre no topo */}
+      <div className="grid grid-cols-2 gap-2">
+        <Link
+          href="/admin/eventos#nova-festa"
+          className={cn("flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-rose-deep text-center font-semibold text-white shadow-[var(--shadow-soft)]", large ? "py-4 text-[15px]" : "py-3 text-sm")}
+        >
+          <span aria-hidden="true" className="text-xl">🎉</span>＋ Nova festa
+        </Link>
+        <Link
+          href="/baus#novo-bau"
+          className={cn("flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-rose-deep/50 bg-paper text-center font-semibold text-rose-deep shadow-[var(--shadow-soft)]", large ? "py-4 text-[15px]" : "py-3 text-sm")}
+        >
+          <span aria-hidden="true" className="text-xl">🧸</span>＋ Novo baú
+        </Link>
+      </div>
       {sections.map((s) => {
         const list = (
           <ul className="grid gap-1">

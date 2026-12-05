@@ -72,10 +72,17 @@ export default async function VaultsPage() {
         </ul>
       )}
       {canCreate && (
-        <Card className="p-6">
+        <Card id="novo-bau" className="scroll-mt-24 p-6">
           <h2 className="mb-1 text-3xl">Criar um baú novo</h2>
           <p className="mb-5 text-sm text-taupe">Você será o administrador. Já vem com o grupo da família e cápsulas sugeridas.</p>
           <CreateVaultForm relationshipTypes={rel ?? []} />
+        </Card>
+      )}
+      {!canCreate && (
+        <Card id="novo-bau" className="scroll-mt-24 p-6 text-center">
+          <h2 className="text-3xl">Quer um baú novo?</h2>
+          <p className="mt-1 text-sm text-taupe">A criação de baús está fechada no momento. Fale com a gente que liberamos para você.</p>
+          <Link href="/#quero" className="mt-4 inline-flex h-11 items-center rounded-full bg-rose-deep px-5 font-semibold text-white">Falar com a gente</Link>
         </Card>
       )}
     </div>

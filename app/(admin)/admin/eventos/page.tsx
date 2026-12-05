@@ -15,7 +15,7 @@ import { publicEnv } from "@/lib/env";
 import { formatDate } from "@/lib/format";
 import { TokenQr } from "@/components/tokens/token-qr";
 
-export const metadata: Metadata = { title: "Eventos" };
+export const metadata: Metadata = { title: "Festas e álbuns" };
 
 type EventRow = { id: string; name: string; event_date: string | null; description: string | null; status: "open" | "closed" | "archived" };
 type TokenRow = { id: string; public_id: string; label: string | null; status: string; event_id: string; person_id: string | null };
@@ -43,8 +43,14 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
     <>
       <PageHeader
         eyebrow="Momentos especiais"
-        title="Eventos"
-        description="Chá bar, 1 ano, batizado… Cada evento tem o próprio álbum. Convidados entram pelo token de mesa (NFC ou QR) só dizendo o nome — e veem apenas o álbum daquele evento."
+        title="Festas e álbuns"
+        description="Aniversário, chá bar, batizado, viagem… Cada festa tem o próprio álbum e o próprio QR: os convidados escaneiam, dizem o nome e veem só o álbum daquela festa."
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <a href="#nova-festa" className="inline-flex h-11 items-center rounded-full bg-rose-deep px-5 font-semibold text-white">＋ Criar nova festa</a>
+            <Link href="/baus#novo-bau" className="inline-flex h-11 items-center rounded-full border border-rose/70 bg-paper px-5 font-semibold text-rose-deep">＋ Novo baú</Link>
+          </div>
+        }
       />
       {error && (
         <div className="mb-4">
@@ -57,8 +63,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
       {sp.salvo && <div className="mb-4"><Alert tone="success">Evento atualizado.</Alert></div>}
 
       <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-        <Card className="h-fit p-5">
-          <h2 className="mb-3 text-2xl">Novo evento</h2>
+        <Card id="nova-festa" className="h-fit scroll-mt-24 border-rose-deep/40 p-5">
+          <h2 className="mb-3 text-2xl">🎉 Criar nova festa</h2>
           <form action={createEvent} className="space-y-4">
             <Field label="Tipo" htmlFor="kind" hint="Já vem com cores, tema e moldura combinando. Dá para mudar depois.">
               <Select id="kind" name="kind" defaultValue="party">
